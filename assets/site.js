@@ -1469,7 +1469,7 @@
                         el('div', { className: 'visagismo-comparison' }, [el('figure', {}, [el('img', { src: previewImage.src, alt: `Antes — foto original do cliente para ${label}` }), el('figcaption', { text: 'Antes — foto original' })]), el('figure', {}, [el('img', { src: after, alt: `Depois — simulação ${label}` }), el('figcaption', { text: 'Depois — simulação' })])])
                     ]);
                 });
-                result.append(el('h3', { text: generatedImages.length > 1 ? 'Comparações visuais por estilo' : 'Comparação visual' }), el('p', { className: 'section-description', text: 'Cada estilo selecionado foi gerado separadamente. O resultado é uma referência visual e deve ser confirmado com o cliente.' }), comparisons, el('p', { className: 'visagismo-disclaimer', text: 'As imagens geradas são apenas simulações. O cabelo real pode variar conforme textura, volume e execução do corte.' }));
+                result.append(el('h3', { text: generatedImages.length > 1 ? 'Comparações visuais por estilo' : 'Comparação visual' }), el('p', { className: 'section-description', text: 'Cada estilo selecionado foi gerado separadamente. O resultado é uma referência visual e deve ser confirmado com o cliente.' }), ...comparisons, el('p', { className: 'visagismo-disclaimer', text: 'As imagens geradas são apenas simulações. O cabelo real pode variar conforme textura, volume e execução do corte.' }));
                 message.className = 'form-message success';
                 message.textContent = `Simulação gerada${response.provider ? ` pela ${response.provider === 'nvidia' ? 'NVIDIA' : 'OpenAI'}` : ''}. A foto não foi armazenada pelo aplicativo.`;
             } catch (error) {
