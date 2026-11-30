@@ -840,7 +840,7 @@ function webHandleVisagismoGenerate(): never
     }
     $imageFile = new CURLFile($temporaryPath, 'image/jpeg', 'client-photo.jpg');
     $postFields = [
-        'model' => (string)($openai['model'] ?? 'gpt-image-1'),
+        'model' => (string)($openai['model'] ?? 'gpt-image-1.5'),
         'prompt' => $prompt,
         'image' => $imageFile,
         'size' => '1024x1024',
