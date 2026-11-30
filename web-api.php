@@ -871,18 +871,20 @@ function webHandleVisagismoGenerate(): never
     $nvidiaHttpCode = 0;
     if ($nvidiaKey !== '' && !str_contains($nvidiaKey, 'PREENCHA_')) {
         $nvidiaAttempted = true;
+        $nvidiaImageFile = new CURLFile($temporaryPath, 'image/jpeg', 'client-photo.jpg');
         $nvidiaPayload = [
+            'model' => 'black-forest-labs/flux.2-klein-4b',
             'prompt' => $prompt,
-            'mode' => 'Image Editing',
-            'image' => ['data:image/jpeg;base64,' . base64_encode($binary)],
-            'steps' => 4,
+            'image' => $nvidiaImageFile,
+            'n' => 1,
+            'response_format' => 'b64_json',
         ];
-        $nvidiaHandle = curl_init('https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b');
+        $nvidiaHandle = curl_init('https://ai.api.nvidia.com/v1/images/edits');
         if ($nvidiaHandle !== false) {
             curl_setopt_array($nvidiaHandle, [
-                CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => 45,
-                CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json', 'Authorization: Bearer ' . $nvidiaKey],
-                CURLOPT_POSTFIELDS => json_encode($nvidiaPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 75000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 60, CURLOPT_NOSIGNAL => true,
+                CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $nvidiaKey],
+                CURLOPT_POSTFIELDS => $nvidiaPayload,
             ]);
             $nvidiaResponse = curl_exec($nvidiaHandle);
             $nvidiaError = curl_error($nvidiaHandle);
@@ -890,14 +892,14 @@ function webHandleVisagismoGenerate(): never
             $nvidiaHttpCode = $nvidiaCode;
             curl_close($nvidiaHandle);
             $nvidiaData = is_string($nvidiaResponse) ? json_decode($nvidiaResponse, true) : null;
-            $nvidiaGenerated = is_array($nvidiaData) ? (string)($nvidiaData['artifacts'][0]['base64'] ?? '') : '';
+            $nvidiaGenerated = is_array($nvidiaData) ? (string)($nvidiaData['data'][0]['b64_json'] ?? '') : '';
             if ($nvidiaCode >= 200 && $nvidiaCode < 300 && $nvidiaGenerated !== '' && $nvidiaError === '') {
-                unset($binary, $postFields, $imageFile, $apiKey, $nvidiaPayload, $nvidiaKey);
+                unset($binary, $postFields, $imageFile, $apiKey, $nvidiaPayload, $nvidiaImageFile, $nvidiaKey);
                 webJsonResponse(['ok' => true, 'image_base64' => $nvidiaGenerated, 'mime_type' => 'image/jpeg', 'style_label' => implode(', ', $styleLabels), 'provider' => 'nvidia']);
             }
         }
     }
-    unset($binary, $postFields, $imageFile, $apiKey, $nvidiaKey);
+    unset($binary, $postFields, $imageFile, $apiKey, $nvidiaPayload, $nvidiaImageFile, $nvidiaKey);
     if ($nvidiaHttpCode === 401 || $nvidiaHttpCode === 403) webError('visagismo_nvidia_auth_error', 502);
     if ($nvidiaHttpCode === 429) webError('visagismo_nvidia_rate_error', 429);
     if ($nvidiaHttpCode === 400 || $nvidiaHttpCode === 422) webError('visagismo_nvidia_request_error', 422);
