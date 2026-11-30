@@ -80,6 +80,7 @@
         visagismo_openai_rate_error: 'A OpenAI informou limite de uso ou créditos insuficientes. Verifique a conta da OpenAI antes de tentar novamente.',
         visagismo_openai_provider_error: 'A OpenAI não conseguiu gerar a simulação agora. Tente novamente em instantes.',
         visagismo_curl_unavailable: 'O servidor não possui o componente necessário para conectar à OpenAI. O administrador precisa habilitar o cURL no PHP.',
+        visagismo_internal_error: 'O servidor encontrou uma falha interna no módulo de visagismo. O diagnóstico foi registrado para correção.',
         visagismo_invalid_image: 'A foto não pôde ser preparada. Escolha outra imagem.',
         visagismo_rate_limited: 'Aguarde alguns minutos antes de gerar outra simulação.',
         visagismo_provider_error: 'A NVIDIA não conseguiu gerar a simulação agora. Tente outra foto ou estilo.',

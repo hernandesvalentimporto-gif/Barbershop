@@ -929,6 +929,10 @@ function webDispatch(): never
 
 try {
     webDispatch();
-} catch (Throwable) {
+} catch (Throwable $error) {
+    error_log('Barbershop web gateway error: ' . get_class($error) . ': ' . $error->getMessage());
+    if ((string)($_GET['action'] ?? '') === 'visagismo_generate') {
+        webError('visagismo_internal_error', 500);
+    }
     webError('internal_error', 500);
 }
