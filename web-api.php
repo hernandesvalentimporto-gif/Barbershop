@@ -870,7 +870,7 @@ function webHandleVisagismoGenerate(): never
     if ($nvidiaKey !== '' && !str_contains($nvidiaKey, 'PREENCHA_')) {
         $nvidiaPayload = [
             'prompt' => $prompt,
-            'image' => base64_encode($binary),
+            'image' => 'data:image/jpeg;base64,' . base64_encode($binary),
             'aspect_ratio' => 'match_input_image',
             'steps' => 28,
             'cfg_scale' => 3.5,
