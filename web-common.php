@@ -85,6 +85,17 @@ function webConfig(): array
             // Keep the application usable when the optional NVIDIA configuration is unavailable.
         }
     }
+    $openaiPath = __DIR__ . '/openai.local.php';
+    if (is_file($openaiPath)) {
+        try {
+            $openaiValue = require $openaiPath;
+            if (is_array($openaiValue)) {
+                $config['openai'] = array_merge(is_array($config['openai'] ?? null) ? $config['openai'] : [], $openaiValue);
+            }
+        } catch (Throwable) {
+            // Keep the application usable when the optional OpenAI configuration is unavailable.
+        }
+    }
     return $config;
 }
 

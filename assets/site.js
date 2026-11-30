@@ -74,12 +74,15 @@
         payment_provider_error: 'O provedor de pagamento não aceitou o checkout agora.',
         csrf_unavailable: 'Não foi possível iniciar a proteção da sessão.',
         visagismo_not_configured: 'A IA de visagismo ainda não está configurada no servidor.',
+        visagismo_openai_not_configured: 'A chave da OpenAI ainda não está configurada no servidor.',
+        visagismo_openai_request_error: 'A OpenAI recusou a foto ou os parâmetros enviados. Tente uma foto JPG nítida e outro estilo.',
+        visagismo_openai_provider_error: 'A OpenAI não conseguiu gerar a simulação agora. Tente novamente em instantes.',
         visagismo_invalid_image: 'A foto não pôde ser preparada. Escolha outra imagem.',
         visagismo_rate_limited: 'Aguarde alguns minutos antes de gerar outra simulação.',
         visagismo_provider_error: 'A NVIDIA não conseguiu gerar a simulação agora. Tente outra foto ou estilo.',
         visagismo_filtered: 'A NVIDIA bloqueou esta solicitação. Tente uma foto e um estilo diferentes.',
         visagismo_real_image_unavailable: 'A chave NVIDIA atual não permite editar fotos reais neste endpoint de demonstração. É necessário habilitar acesso de produção para imagens reais.',
-        visagismo_timeout: 'A NVIDIA demorou mais que o limite permitido. Tente novamente em instantes.',
+        visagismo_timeout: 'A OpenAI demorou mais que o limite permitido. Tente novamente em instantes.',
         request_too_large: 'A foto ficou muito grande. Tente outra imagem.'
     };
     const serviceReferences = [
@@ -1436,7 +1439,7 @@
             message.className = 'form-message';
             message.textContent = 'Enviando a foto com segurança e aguardando a NVIDIA...';
             const controller = new AbortController();
-            const timeout = window.setTimeout(() => controller.abort(), 20000);
+            const timeout = window.setTimeout(() => controller.abort(), 90000);
             try {
                 const response = await api('visagismo_generate', { method: 'POST', signal: controller.signal, body: { image: selectedDataUrl, consent: true, face_shape: faceShape.value || 'unknown', texture: texture.value || 'unknown', length: length.value || 'unknown', styles: selected } });
                 clear(result);
