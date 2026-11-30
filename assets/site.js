@@ -1450,12 +1450,17 @@
             const controller = new AbortController();
             const timeout = window.setTimeout(() => controller.abort(), 300000);
             try {
-                const response = await api('visagismo_generate', { method: 'POST', signal: controller.signal, body: { image: selectedDataUrl, consent: true, face_shape: faceShape.value || 'unknown', texture: texture.value || 'unknown', length: length.value || 'unknown', styles: selected } });
+                const responses = [];
+                for (let index = 0; index < selected.length; index += 1) {
+                    message.textContent = `Gerando estilo ${index + 1} de ${selected.length}...`;
+                    responses.push(await api('visagismo_generate', { method: 'POST', signal: controller.signal, body: { image: selectedDataUrl, consent: true, face_shape: faceShape.value || 'unknown', texture: texture.value || 'unknown', length: length.value || 'unknown', styles: [selected[index]] } }));
+                }
+                const response = responses[0];
                 clear(result);
                 result.hidden = false;
-                const generatedImages = Array.isArray(response.images) && response.images.length
-                    ? response.images
-                    : [{ image_base64: response.image_base64, mime_type: response.mime_type, style_label: response.style_label || selected.join(', ') }];
+                const generatedImages = responses.flatMap((item, index) => Array.isArray(item.images) && item.images.length
+                    ? item.images
+                    : [{ image_base64: item.image_base64, mime_type: item.mime_type, style_label: item.style_label || selected[index] }]);
                 const comparisons = generatedImages.map((generated, index) => {
                     const label = generated.style_label || selected[index] || `Estilo ${index + 1}`;
                     const after = `data:${generated.mime_type || 'image/jpeg'};base64,${generated.image_base64}`;
