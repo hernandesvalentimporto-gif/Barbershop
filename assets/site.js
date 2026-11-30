@@ -1436,7 +1436,7 @@
             message.className = 'form-message';
             message.textContent = 'Enviando a foto com segurança e aguardando a NVIDIA...';
             const controller = new AbortController();
-            const timeout = window.setTimeout(() => controller.abort(), 130000);
+            const timeout = window.setTimeout(() => controller.abort(), 20000);
             try {
                 const response = await api('visagismo_generate', { method: 'POST', signal: controller.signal, body: { image: selectedDataUrl, consent: true, face_shape: faceShape.value || 'unknown', texture: texture.value || 'unknown', length: length.value || 'unknown', styles: selected } });
                 clear(result);
