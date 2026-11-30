@@ -868,6 +868,7 @@ function webHandleVisagismoGenerate(): never
     $nvidia = webConfig()['nvidia'] ?? [];
     $nvidiaKey = trim((string)($nvidia['api_key'] ?? ''));
     $nvidiaAttempted = false;
+    $nvidiaHttpCode = 0;
     if ($nvidiaKey !== '' && !str_contains($nvidiaKey, 'PREENCHA_')) {
         $nvidiaAttempted = true;
         $nvidiaPayload = [
@@ -888,6 +889,7 @@ function webHandleVisagismoGenerate(): never
             $nvidiaResponse = curl_exec($nvidiaHandle);
             $nvidiaError = curl_error($nvidiaHandle);
             $nvidiaCode = (int)curl_getinfo($nvidiaHandle, CURLINFO_HTTP_CODE);
+            $nvidiaHttpCode = $nvidiaCode;
             curl_close($nvidiaHandle);
             $nvidiaData = is_string($nvidiaResponse) ? json_decode($nvidiaResponse, true) : null;
             $nvidiaGenerated = is_array($nvidiaData) ? (string)($nvidiaData['artifacts'][0]['base64'] ?? '') : '';
@@ -898,6 +900,9 @@ function webHandleVisagismoGenerate(): never
         }
     }
     unset($binary, $postFields, $imageFile, $apiKey, $nvidiaKey);
+    if ($nvidiaHttpCode === 401 || $nvidiaHttpCode === 403) webError('visagismo_nvidia_auth_error', 502);
+    if ($nvidiaHttpCode === 429) webError('visagismo_nvidia_rate_error', 429);
+    if ($nvidiaHttpCode === 400 || $nvidiaHttpCode === 422) webError('visagismo_nvidia_request_error', 422);
     if ($nvidiaAttempted) webError('visagismo_nvidia_provider_error', 502);
     webError('visagismo_nvidia_not_configured', 503);
 }
