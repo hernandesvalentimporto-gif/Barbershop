@@ -1401,7 +1401,10 @@
         const previewImage = el('img', { alt: 'Prévia da foto do cliente' });
         const previewCaption = el('p', { text: 'A foto permanece apenas nesta tela. Ao sair, ela é descartada.' });
         preview.append(previewImage, previewCaption);
-        const fileInput = input('file', 'visagismo-photo', '', { accept: 'image/*', capture: 'environment' });
+        const cameraInput = input('file', 'visagismo-camera', '', { accept: 'image/*', capture: 'environment' });
+        const galleryInput = input('file', 'visagismo-gallery', '', { accept: 'image/*' });
+        let selectedFile = null;
+        const fileStatus = el('div', { className: 'field-hint', text: 'Nenhuma foto selecionada.' });
         const consent = el('input', { type: 'checkbox', id: 'visagismo-consent' });
         const faceShape = selectInput('visagismo-face', {});
         addSelectOptions(faceShape, [
@@ -1421,7 +1424,7 @@
         const analyze = button('Gerar sugestões', 'button', () => {
             message.className = 'form-message';
             if (!consent.checked) { message.className = 'form-message error'; message.textContent = 'Confirme o consentimento do cliente antes de continuar.'; consent.focus(); return; }
-            if (!fileInput.files || !fileInput.files[0]) { message.className = 'form-message error'; message.textContent = 'Tire uma foto ou escolha uma imagem para gerar a prévia.'; fileInput.focus(); return; }
+            if (!selectedFile) { message.className = 'form-message error'; message.textContent = 'Tire uma foto ou escolha uma imagem para gerar a prévia.'; cameraInput.focus(); return; }
             const selected = Array.from(style.selectedOptions).map((option) => option.value);
             const face = faceShape.value;
             const suggestions = [];
@@ -1437,20 +1440,29 @@
             message.className = 'form-message success';
             message.textContent = 'Sugestões geradas. A foto não foi enviada ao servidor.';
         });
-        fileInput.addEventListener('change', () => {
-            const file = fileInput.files && fileInput.files[0];
-            if (!file) { preview.hidden = true; return; }
-            if (!file.type.startsWith('image/')) { fileInput.value = ''; message.className = 'form-message error'; message.textContent = 'Escolha um arquivo de imagem.'; return; }
-            const url = URL.createObjectURL(file);
-            previewImage.src = url;
-            preview.hidden = false;
-            result.hidden = true;
-            message.textContent = 'Foto pronta para análise local.';
-        });
+        const handlePhoto = (event) => {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            if (!file.type.startsWith('image/')) { event.target.value = ''; message.className = 'form-message error'; message.textContent = 'Escolha um arquivo de imagem.'; return; }
+            selectedFile = file;
+            const reader = new FileReader();
+            reader.onload = () => {
+                previewImage.src = String(reader.result || '');
+                preview.hidden = false;
+                result.hidden = true;
+                fileStatus.textContent = `Foto selecionada: ${file.name}`;
+                message.className = 'form-message';
+                message.textContent = 'Foto pronta para análise local.';
+            };
+            reader.onerror = () => { message.className = 'form-message error'; message.textContent = 'Não foi possível abrir esta foto. Tente outra imagem.'; };
+            reader.readAsDataURL(file);
+        };
+        cameraInput.addEventListener('change', handlePhoto);
+        galleryInput.addEventListener('change', handlePhoto);
         const panel = el('section', { className: 'card form-card visagismo-card' }, [
             el('h3', { text: 'Foto e preferências' }),
             el('p', { text: 'Use a câmera do celular ou escolha uma foto. Evite registrar documentos ou outras pessoas no enquadramento.' }),
-            el('div', { className: 'visagismo-upload' }, [field('Foto do cliente', fileInput), preview]),
+            el('div', { className: 'visagismo-upload' }, [el('div', { className: 'visagismo-photo-actions' }, [field('Tirar foto com a câmera', cameraInput), field('Escolher foto da galeria', galleryInput), fileStatus]), preview]),
             el('div', { className: 'checkbox-field visagismo-consent' }, [consent, el('label', { htmlFor: 'visagismo-consent', text: 'O cliente autorizou o uso da imagem para esta recomendação.' })]),
             el('div', { className: 'form-grid three' }, [field('Formato do rosto', faceShape), field('Textura do cabelo', texture), field('Comprimento atual', length), field('Preferências (Ctrl/Cmd para várias)', style)]),
             el('div', { className: 'form-actions' }, [analyze, message])
