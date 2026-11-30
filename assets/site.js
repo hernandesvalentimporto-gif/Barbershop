@@ -81,6 +81,8 @@
         visagismo_openai_provider_error: 'A OpenAI não conseguiu gerar a simulação agora. Tente novamente em instantes.',
         visagismo_curl_unavailable: 'O servidor não possui o componente necessário para conectar à OpenAI. O administrador precisa habilitar o cURL no PHP.',
         visagismo_internal_error: 'O servidor encontrou uma falha interna no módulo de visagismo. O diagnóstico foi registrado para correção.',
+        visagismo_nvidia_not_configured: 'A chave NVIDIA não foi entregue ao servidor pelo deploy. Verifique o Secret BARBERSHOP_NVIDIA_API_KEY.',
+        visagismo_nvidia_provider_error: 'A NVIDIA recusou ou não concluiu a geração. Verifique a autorização da chave e o limite da conta NVIDIA.',
         visagismo_invalid_image: 'A foto não pôde ser preparada. Escolha outra imagem.',
         visagismo_rate_limited: 'Aguarde alguns minutos antes de gerar outra simulação.',
         visagismo_provider_error: 'A NVIDIA não conseguiu gerar a simulação agora. Tente outra foto ou estilo.',

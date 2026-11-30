@@ -867,7 +867,9 @@ function webHandleVisagismoGenerate(): never
 
     $nvidia = webConfig()['nvidia'] ?? [];
     $nvidiaKey = trim((string)($nvidia['api_key'] ?? ''));
+    $nvidiaAttempted = false;
     if ($nvidiaKey !== '' && !str_contains($nvidiaKey, 'PREENCHA_')) {
+        $nvidiaAttempted = true;
         $nvidiaPayload = [
             'prompt' => $prompt,
             'image' => 'data:image/jpeg;base64,' . base64_encode($binary),
@@ -896,10 +898,8 @@ function webHandleVisagismoGenerate(): never
         }
     }
     unset($binary, $postFields, $imageFile, $apiKey, $nvidiaKey);
-    if ($httpCode === 400 || $httpCode === 422) webError('visagismo_openai_request_error', 422);
-    if ($httpCode === 401) webError('visagismo_openai_auth_error', 502);
-    if ($httpCode === 429) webError('visagismo_openai_rate_error', 429);
-    webError('visagismo_openai_provider_error', 502);
+    if ($nvidiaAttempted) webError('visagismo_nvidia_provider_error', 502);
+    webError('visagismo_nvidia_not_configured', 503);
 }
 
 function webDelegateToApi(string $action): never
