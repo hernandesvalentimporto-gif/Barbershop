@@ -1465,11 +1465,24 @@
             const controller = new AbortController();
             const timeout = window.setTimeout(() => controller.abort(), 300000);
             try {
-                const responses = [];
-                for (let index = 0; index < selected.length; index += 1) {
-                    message.textContent = `Gerando estilo ${index + 1} de ${selected.length}...`;
-                    responses.push(await api('visagismo_generate', { method: 'POST', signal: controller.signal, body: { image: selectedDataUrl, consent: true, face_shape: faceShape.value || 'unknown', texture: texture.value || 'unknown', length: length.value || 'unknown', styles: [selected[index]] } }));
-                }
+                let completed = 0;
+                message.textContent = `Gerando ${selected.length} simulações ao mesmo tempo...`;
+                const responses = await Promise.all(selected.map((styleId) => api('visagismo_generate', {
+                    method: 'POST',
+                    signal: controller.signal,
+                    body: {
+                        image: selectedDataUrl,
+                        consent: true,
+                        face_shape: faceShape.value || 'unknown',
+                        texture: texture.value || 'unknown',
+                        length: length.value || 'unknown',
+                        styles: [styleId]
+                    }
+                }).then((response) => {
+                    completed += 1;
+                    message.textContent = `Simulações concluídas: ${completed} de ${selected.length}...`;
+                    return response;
+                })));
                 const response = responses[0];
                 clear(result);
                 result.hidden = false;
