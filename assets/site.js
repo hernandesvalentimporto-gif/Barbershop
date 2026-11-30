@@ -78,6 +78,7 @@
         visagismo_rate_limited: 'Aguarde alguns minutos antes de gerar outra simulação.',
         visagismo_provider_error: 'A NVIDIA não conseguiu gerar a simulação agora. Tente outra foto ou estilo.',
         visagismo_filtered: 'A NVIDIA bloqueou esta solicitação. Tente uma foto e um estilo diferentes.',
+        visagismo_real_image_unavailable: 'A chave NVIDIA atual não permite editar fotos reais neste endpoint de demonstração. É necessário habilitar acesso de produção para imagens reais.',
         visagismo_timeout: 'A NVIDIA demorou mais que o limite permitido. Tente novamente em instantes.',
         request_too_large: 'A foto ficou muito grande. Tente outra imagem.'
     };

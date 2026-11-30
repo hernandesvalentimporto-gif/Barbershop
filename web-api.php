@@ -808,7 +808,7 @@ function webHandleVisagismoGenerate(): never
     if (!is_string($binary) || strlen($binary) < 1000 || strlen($binary) > 5242880 || substr($binary, 0, 3) !== "\xFF\xD8\xFF") {
         webError('visagismo_invalid_image', 422);
     }
-    if (!webRateLimitAllowed('visagismo', [(string)$context['user']['id'], webClientIdentifier()], 5, 900)) {
+    if (!webRateLimitAllowed('visagismo-v2', [(string)$context['user']['id'], webClientIdentifier()], 8, 600)) {
         webError('visagismo_rate_limited', 429);
     }
     $nvidia = webConfig()['nvidia'] ?? [];
@@ -853,6 +853,7 @@ function webHandleVisagismoGenerate(): never
     $finishReason = is_array($responseData) ? (string)($responseData['artifacts'][0]['finishReason'] ?? '') : '';
     $generated = is_array($responseData) ? (string)($responseData['artifacts'][0]['base64'] ?? '') : '';
     if ($finishReason === 'CONTENT_FILTERED') webError('visagismo_filtered', 422);
+    if ($httpCode === 422) webError('visagismo_real_image_unavailable', 422);
     if ($httpCode < 200 || $httpCode >= 300 || $generated === '' || $curlError !== '') {
         webError('visagismo_provider_error', 502);
     }
