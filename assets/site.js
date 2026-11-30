@@ -1446,27 +1446,40 @@
             } finally { setButtonBusy(analyze, false); }
         });
         const preparePhoto = (file) => new Promise((resolve, reject) => {
-            if (!file || !file.type.startsWith('image/')) return reject(new Error('invalid_image'));
-            const reader = new FileReader();
-            reader.onerror = () => reject(new Error('invalid_image'));
-            reader.onload = () => {
-                const image = new Image();
-                image.onerror = () => reject(new Error('invalid_image'));
-                image.onload = () => {
-                    const maxSide = 1280;
-                    const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
-                    const canvas = document.createElement('canvas');
-                    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-                    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-                    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-                    resolve(canvas.toDataURL('image/jpeg', 0.82));
-                };
-                image.src = String(reader.result || '');
+            if (!file || !file.size || file.size > 15728640) return reject(new Error('invalid_image'));
+            const canvasResult = (image) => {
+                const maxSide = 1280;
+                const width = image.naturalWidth || image.width;
+                const height = image.naturalHeight || image.height;
+                if (!width || !height) return reject(new Error('invalid_image'));
+                const scale = Math.min(1, maxSide / Math.max(width, height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(width * scale));
+                canvas.height = Math.max(1, Math.round(height * scale));
+                const context = canvas.getContext('2d');
+                if (!context) return reject(new Error('invalid_image'));
+                context.drawImage(image, 0, 0, canvas.width, canvas.height);
+                resolve(canvas.toDataURL('image/jpeg', 0.82));
             };
-            reader.readAsDataURL(file);
+            const load = (source, revoke = false) => {
+                const image = new Image();
+                image.onerror = () => { if (revoke) URL.revokeObjectURL(source); reject(new Error('invalid_image')); };
+                image.onload = () => { if (revoke) URL.revokeObjectURL(source); canvasResult(image); };
+                image.src = source;
+            };
+            try {
+                const objectUrl = URL.createObjectURL(file);
+                load(objectUrl, true);
+            } catch (_) {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('invalid_image'));
+                reader.onload = () => load(String(reader.result || ''));
+                reader.readAsDataURL(file);
+            }
         });
         const handlePhoto = async (event) => {
-            const file = event.target.files && event.target.files[0];
+            const inputElement = event.currentTarget;
+            const file = inputElement.files && inputElement.files[0];
             if (!file) return;
             selectedFile = file;
             fileStatus.textContent = 'Preparando foto...';
@@ -1475,10 +1488,11 @@
                 previewImage.src = selectedDataUrl;
                 preview.hidden = false;
                 result.hidden = true;
-                fileStatus.textContent = `Foto pronta: ${file.name}`;
+                fileStatus.textContent = `Foto pronta: ${file.name || 'captura da câmera'}`;
                 message.className = 'form-message';
                 message.textContent = 'Foto pronta. Escolha o estilo e gere o Antes e Depois.';
-            } catch (_) { selectedFile = null; selectedDataUrl = ''; message.className = 'form-message error'; message.textContent = 'Não foi possível preparar esta foto. Tente outra imagem.'; }
+            } catch (_) { selectedFile = null; selectedDataUrl = ''; message.className = 'form-message error'; message.textContent = 'A câmera retornou um formato que não pôde ser lido. Tente novamente ou salve a foto como JPG e escolha pela galeria.'; }
+            finally { inputElement.value = ''; }
         };
         cameraInput.addEventListener('change', handlePhoto);
         galleryInput.addEventListener('change', handlePhoto);
