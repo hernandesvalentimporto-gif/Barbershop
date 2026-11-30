@@ -858,16 +858,48 @@ function webHandleVisagismoGenerate(): never
     $curlError = curl_error($ch);
     $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     curl_close($ch);
-    unset($binary, $postFields, $imageFile, $apiKey);
     $responseData = is_string($response) ? json_decode($response, true) : null;
     $generated = is_array($responseData) ? (string)($responseData['data'][0]['b64_json'] ?? '') : '';
+    if ($httpCode >= 200 && $httpCode < 300 && $generated !== '' && $curlError === '') {
+        unset($binary, $postFields, $imageFile, $apiKey);
+        webJsonResponse(['ok' => true, 'image_base64' => $generated, 'mime_type' => 'image/jpeg', 'style_label' => implode(', ', $styleLabels), 'provider' => 'openai']);
+    }
+
+    $nvidia = webConfig()['nvidia'] ?? [];
+    $nvidiaKey = trim((string)($nvidia['api_key'] ?? ''));
+    if ($nvidiaKey !== '' && !str_contains($nvidiaKey, 'PREENCHA_')) {
+        $nvidiaPayload = [
+            'prompt' => $prompt,
+            'image' => base64_encode($binary),
+            'aspect_ratio' => 'match_input_image',
+            'steps' => 28,
+            'cfg_scale' => 3.5,
+            'seed' => random_int(1, 2147483647),
+        ];
+        $nvidiaHandle = curl_init('https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-kontext-dev');
+        if ($nvidiaHandle !== false) {
+            curl_setopt_array($nvidiaHandle, [
+                CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => 45,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json', 'Authorization: Bearer ' . $nvidiaKey],
+                CURLOPT_POSTFIELDS => json_encode($nvidiaPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            ]);
+            $nvidiaResponse = curl_exec($nvidiaHandle);
+            $nvidiaError = curl_error($nvidiaHandle);
+            $nvidiaCode = (int)curl_getinfo($nvidiaHandle, CURLINFO_HTTP_CODE);
+            curl_close($nvidiaHandle);
+            $nvidiaData = is_string($nvidiaResponse) ? json_decode($nvidiaResponse, true) : null;
+            $nvidiaGenerated = is_array($nvidiaData) ? (string)($nvidiaData['artifacts'][0]['base64'] ?? '') : '';
+            if ($nvidiaCode >= 200 && $nvidiaCode < 300 && $nvidiaGenerated !== '' && $nvidiaError === '') {
+                unset($binary, $postFields, $imageFile, $apiKey, $nvidiaPayload, $nvidiaKey);
+                webJsonResponse(['ok' => true, 'image_base64' => $nvidiaGenerated, 'mime_type' => 'image/jpeg', 'style_label' => implode(', ', $styleLabels), 'provider' => 'nvidia']);
+            }
+        }
+    }
+    unset($binary, $postFields, $imageFile, $apiKey, $nvidiaKey);
     if ($httpCode === 400 || $httpCode === 422) webError('visagismo_openai_request_error', 422);
     if ($httpCode === 401) webError('visagismo_openai_auth_error', 502);
     if ($httpCode === 429) webError('visagismo_openai_rate_error', 429);
-    if ($httpCode < 200 || $httpCode >= 300 || $generated === '' || $curlError !== '') {
-        webError('visagismo_openai_provider_error', 502);
-    }
-    webJsonResponse(['ok' => true, 'image_base64' => $generated, 'mime_type' => 'image/jpeg', 'style_label' => implode(', ', $styleLabels)]);
+    webError('visagismo_openai_provider_error', 502);
 }
 
 function webDelegateToApi(string $action): never

@@ -25,6 +25,7 @@ jobs:
           BARBERSHOP_TAVILY_API_KEY: ${{ secrets.BARBERSHOP_TAVILY_API_KEY }}
           BARBERSHOP_OPENROUTER_API_KEY: ${{ secrets.BARBERSHOP_OPENROUTER_API_KEY }}
           BARBERSHOP_OPENAI_API_KEY: ${{ secrets.BARBERSHOP_OPENAI_API_KEY }}
+          BARBERSHOP_NVIDIA_API_KEY: ${{ secrets.BARBERSHOP_NVIDIA_API_KEY }}
           BARBER_SMTP_PASSWORD: ${{ secrets.BARBER_SMTP_PASSWORD }}
         run: |
           if [ -z "$BARBERSHOP_TAVILY_API_KEY" ] || [ -z "$BARBERSHOP_OPENROUTER_API_KEY" ]; then
@@ -50,6 +51,11 @@ jobs:
           openai_b64="$(printf %s "$BARBERSHOP_OPENAI_API_KEY" | base64 -w0)"
           printf "%s\n" "<?php" "return [" "  'api_key' => base64_decode('$openai_b64')," "  'model' => 'gpt-image-1'," "];" > openai.local.php
           chmod 600 openai.local.php
+          if [ -n "$BARBERSHOP_NVIDIA_API_KEY" ]; then
+            nvidia_b64="$(printf %s "$BARBERSHOP_NVIDIA_API_KEY" | base64 -w0)"
+            printf "%s\n" "<?php" "return [" "  'api_key' => base64_decode('$nvidia_b64')," "  'model' => 'black-forest-labs/flux.1-kontext-dev'," "];" > nvidia.local.php
+            chmod 600 nvidia.local.php
+          fi
 
       - name: Publicar na pasta barbershop
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5

@@ -1441,9 +1441,9 @@
             if (!selected.length) { message.className = 'form-message error'; message.textContent = 'Escolha pelo menos um estilo para simular.'; style.focus(); return; }
             setButtonBusy(analyze, true, 'Gerando simulação...');
             message.className = 'form-message';
-            message.textContent = 'Enviando a foto com segurança e aguardando a OpenAI...';
+            message.textContent = 'Enviando a foto com segurança e gerando a simulação...';
             const controller = new AbortController();
-            const timeout = window.setTimeout(() => controller.abort(), 90000);
+            const timeout = window.setTimeout(() => controller.abort(), 150000);
             try {
                 const response = await api('visagismo_generate', { method: 'POST', signal: controller.signal, body: { image: selectedDataUrl, consent: true, face_shape: faceShape.value || 'unknown', texture: texture.value || 'unknown', length: length.value || 'unknown', styles: selected } });
                 clear(result);
@@ -1451,7 +1451,7 @@
                 const after = `data:${response.mime_type || 'image/jpeg'};base64,${response.image_base64}`;
                 result.append(el('h3', { text: 'Comparação visual' }), el('p', { className: 'section-description', text: `Simulação: ${response.style_label || selected.join(', ')}. O resultado é uma referência visual e deve ser confirmado com o cliente.` }), el('div', { className: 'visagismo-comparison' }, [el('figure', {}, [el('img', { src: previewImage.src, alt: 'Antes — foto original do cliente' }), el('figcaption', { text: 'Antes — foto original' })]), el('figure', {}, [el('img', { src: after, alt: 'Depois — simulação do corte' }), el('figcaption', { text: 'Depois — simulação' })])]), el('p', { className: 'visagismo-disclaimer', text: 'A imagem gerada é apenas uma simulação. O cabelo real pode variar conforme textura, volume e execução do corte.' }));
                 message.className = 'form-message success';
-                message.textContent = 'Simulação gerada. A foto não foi armazenada pelo aplicativo.';
+                message.textContent = `Simulação gerada${response.provider ? ` pela ${response.provider === 'nvidia' ? 'NVIDIA' : 'OpenAI'}` : ''}. A foto não foi armazenada pelo aplicativo.`;
             } catch (error) {
                 message.className = 'form-message error';
                 message.textContent = error && error.name === 'AbortError' ? errorLabels.visagismo_timeout : friendlyError(error);
