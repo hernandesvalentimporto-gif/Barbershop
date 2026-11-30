@@ -93,7 +93,7 @@ function LoginScreen() {
         {validation || authError ? <Notice tone="danger">{validation ?? authError}</Notice> : null}
         {storageError ? <Button variant="secondary" loading={busy} onPress={() => void retryStorageCleanup()}>Tentar limpar sessão</Button> : null}
         <Button onPress={submit} loading={busy} icon="log-in">Entrar</Button>
-        <Button variant="ghost" onPress={() => void Linking.openURL("https://github.com/hernandesvalentimporto-gif/Barbershop/releases/latest/download/BarberShop-SistemasHP-Teste-v2.apk")}>Baixar aplicativo para cliente</Button>
+        <Button variant="ghost" onPress={() => void Linking.openURL("https://github.com/hernandesvalentimporto-gif/Barbershop/releases/latest/download/Barbershop-SistemasHP.apk")}>Baixar aplicativo para cliente</Button>
         <Notice>{WEB_STORAGE_WARNING}</Notice>
       </View>
     </Screen>
@@ -162,7 +162,7 @@ function HomeScreen() {
   return (
     <Screen>
       <Header title={greeting} subtitle={isClient ? "Pronto para cuidar do visual?" : isBarber ? "Aqui está sua agenda de hoje." : "Visão geral da operação."} />
-      {isPlatformAdmin ? <Card><Text style={styles.sectionTitle}>Painel Master</Text><Text style={styles.muted}>Gerencie as barbearias clientes, o plano de R$ 30 por mês e os pagamentos pendentes.</Text><Button icon="briefcase" onPress={() => router.push("/master")}>Abrir painel Master</Button></Card> : null}
+      {isPlatformAdmin ? <Card><Text style={styles.sectionTitle}>Painel Master</Text><Text style={styles.muted}>Gerencie as barbearias clientes, o plano de R$ 30 por mês e os pagamentos pendentes.</Text><Button icon="briefcase" onPress={() => router.push("/master" as any)}>Abrir painel Master</Button></Card> : null}
       {loading ? <LoadingState label="Carregando seu resumo..." /> : null}
       {!loading && error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
       {!loading && !error && isClient ? <UpcomingCard appointment={clientUpcoming} onOpenAgenda={() => router.push("/agenda")} onNewBooking={() => router.push("/booking")} /> : null}
@@ -210,7 +210,7 @@ export default function IndexScreen() {
     return <Screen contentStyle={{ justifyContent: "center" }}><BrandHeader subtitle="Sua agenda, do seu jeito" /><ErrorState message={authError ?? "Não foi possível restaurar a sessão."} onRetry={() => void retryRestore()} /></Screen>;
   }
   if (user) {
-    if (user.platform_admin && !user.barbershop_id) return <Redirect href="/master" />;
+    if (user.platform_admin && !user.barbershop_id) return <Redirect href={"/master" as any} />;
     if (user.role === "barber" || user.role === "admin") return <Redirect href="/agenda" />;
     return <Redirect href="/booking" />;
   }

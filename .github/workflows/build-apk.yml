@@ -69,14 +69,14 @@ jobs:
       - name: Conferir assinatura e guardar candidato
         run: |
           mkdir -p ../build-artifacts
-          cp android/app/build/outputs/apk/release/app-release.apk ../build-artifacts/BarberShop-SistemasHP-Teste-v15.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs ../build-artifacts/BarberShop-SistemasHP-Teste-v15.apk
-          (cd ../build-artifacts && sha256sum BarberShop-SistemasHP-Teste-v15.apk > SHA256SUMS.txt)
-          printf '%s\n' 'Barber Shop Sistemas HP para Android 1.0.15: busca compacta de clientes, serviços e barbeiros, com horários ocupados desabilitados. ARM64 e x86_64. Assinatura de desenvolvimento Expo. Validado por instalação, abertura, tela Entrar e reabertura em emulador, sem login ou chamadas em produção. Instalação manual; sem publicação em lojas.' > ../build-artifacts/LEIA-ME.txt
+          cp android/app/build/outputs/apk/release/app-release.apk ../build-artifacts/BarberShop-SistemasHP-Teste-v16.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs ../build-artifacts/BarberShop-SistemasHP-Teste-v16.apk
+          (cd ../build-artifacts && sha256sum BarberShop-SistemasHP-Teste-v16.apk > SHA256SUMS.txt)
+          printf '%s\n' 'Barber Shop Sistemas HP para Android 1.0.16: acesso ao Visagismo com IA para barbeiros e administradores, além da agenda, clientes e serviços. ARM64 e x86_64. Assinatura de desenvolvimento Expo. Validado por instalação, abertura e tela Entrar. Instalação manual; sem publicação em lojas.' > ../build-artifacts/LEIA-ME.txt
       - name: Transferir candidato para a máquina de testes
         uses: actions/upload-artifact@v4
         with:
-          name: BarberShop-SistemasHP-Candidato-v15
+          name: BarberShop-SistemasHP-Candidato-v16
           path: build-artifacts/
           if-no-files-found: error
           retention-days: 7
@@ -105,7 +105,7 @@ jobs:
       - name: Baixar o APK candidato
         uses: actions/download-artifact@v4
         with:
-          name: BarberShop-SistemasHP-Candidato-v15
+          name: BarberShop-SistemasHP-Candidato-v16
           path: build-artifacts
       - name: Liberar disco dos toolchains que este teste não utiliza
         run: |
@@ -128,29 +128,29 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
           working-directory: mobile
-          script: bash scripts/android-startup-smoke.sh ../build-artifacts/BarberShop-SistemasHP-Teste-v15.apk
+          script: bash scripts/android-startup-smoke.sh ../build-artifacts/BarberShop-SistemasHP-Teste-v16.apk
       - name: Publicar APK no release para o link existente do site
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           artifact_dir="$GITHUB_WORKSPACE/build-artifacts"
-          apk="$artifact_dir/BarberShop-SistemasHP-Teste-v15.apk"
+          apk="$artifact_dir/BarberShop-SistemasHP-Teste-v16.apk"
           public_apk="$artifact_dir/Barbershop-SistemasHP.apk"
           cp "$apk" "$public_apk"
           (cd "$artifact_dir" && sha256sum Barbershop-SistemasHP.apk > SHA256SUMS-release.txt)
-          if gh release view v1.0.15 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload v1.0.15 "$public_apk" --repo "$GITHUB_REPOSITORY" --clobber
+          if gh release view v1.0.16 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload v1.0.16 "$public_apk" --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create v1.0.15 "$public_apk" \
+            gh release create v1.0.16 "$public_apk" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title 'Barbershop 1.0.15' \
+              --title 'Barbershop 1.0.16' \
               --notes-file "$artifact_dir/LEIA-ME.txt"
           fi
       - name: Disponibilizar APK após o teste de abertura
         uses: actions/upload-artifact@v4
         with:
-          name: BarberShop-SistemasHP-APK-Teste-v15
+          name: BarberShop-SistemasHP-APK-Teste-v16
           path: build-artifacts/
           if-no-files-found: error
           retention-days: 30

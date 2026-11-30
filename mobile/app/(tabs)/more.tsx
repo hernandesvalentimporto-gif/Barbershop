@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Text } from "react-native";
+import { Linking, Text } from "react-native";
 
 import { useBarber } from "@/lib/barber/context";
 import { BARBER_COLORS, Button, Card, ConfirmModal, Header, Notice, Screen, styles } from "@/components/barber/ui";
@@ -18,6 +18,13 @@ export default function MoreScreen() {
       </Card>
       {storageNotice ? <Notice>{storageNotice}</Notice> : null}
       {storageError ? <Notice tone="danger">{storageError}</Notice> : null}
+      {user.role === "barber" || user.role === "admin" ? (
+        <Card>
+          <Text style={styles.sectionTitle}>Visagismo com IA</Text>
+          <Text style={styles.muted}>Abra o consultor de visagismo para gerar simulações Antes/Depois com um ou vários estilos.</Text>
+          <Button icon="scissors" onPress={() => void Linking.openURL("https://sistemashp.com.br/barbershop/?view=visagismo")}>Abrir Visagismo</Button>
+        </Card>
+      ) : null}
       <Card>
         <Text style={styles.sectionTitle}>Sessão</Text>
         <Text style={styles.muted}>Ao sair, o token local é removido e será necessário entrar novamente.</Text>

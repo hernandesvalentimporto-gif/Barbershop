@@ -133,7 +133,7 @@ export default function ClientsScreen() {
       });
       if (!editing && role === "client" && saved.user.phone) {
         const digits = saved.user.phone.replace(/\D/g, "");
-        const link = "https://github.com/hernandesvalentimporto-gif/Barbershop/releases/latest/download/BarberShop-SistemasHP-Teste-v2.apk";
+        const link = "https://github.com/hernandesvalentimporto-gif/Barbershop/releases/latest/download/Barbershop-SistemasHP.apk";
         const text = `Olá ${saved.user.name}! Seu acesso à barbearia está pronto.\n\nUsuário: ${saved.user.phone}\nSenha: ${password}\n\nBaixe o aplicativo: ${link}`;
         const inviteUrlValue = `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
         setInviteUrl(inviteUrlValue);
