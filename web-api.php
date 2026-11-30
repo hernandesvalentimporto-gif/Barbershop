@@ -848,7 +848,18 @@ function webHandleVisagismoGenerate(): never
     }
     $styleMap = [
         'classic' => 'clássico e discreto', 'modern' => 'moderno e marcante',
-        'low-maintenance' => 'fácil de manter', 'fade' => 'degradê', 'beard' => 'valorizar a barba'
+        'low-maintenance' => 'fácil de manter', 'fade' => 'degradê', 'beard' => 'valorizar a barba',
+        'buzz' => 'corte máquina bem curto', 'crew' => 'crew cut com topo curto',
+        'crop' => 'texturizado crop francês', 'pompadour' => 'pompadour com volume',
+        'slick-back' => 'slick back penteado para trás', 'side-part' => 'risca lateral clássica',
+        'quiff' => 'quiff texturizado', 'fringe' => 'franja texturizada',
+        'undercut' => 'undercut com contraste', 'curly-top' => 'topo cacheado com laterais definidas',
+        'long-layers' => 'cabelo médio ou longo em camadas', 'mohawk' => 'moicano discreto',
+        'burst-fade' => 'burst fade', 'beard-short' => 'barba curta alinhada',
+        'beard-boxed' => 'barba boxed bem desenhada', 'beard-full' => 'barba cheia natural',
+        'beard-stubble' => 'barba por fazer de três dias', 'beard-goatee' => 'cavanhaque definido',
+        'beard-chin' => 'barba no queixo', 'moustache' => 'bigode natural',
+        'moustache-handlebar' => 'bigode handlebar com pontas discretas', 'beard-van-dyke' => 'barba Van Dyke'
     ];
     $styles = is_array($data['styles'] ?? null) ? array_values(array_filter(array_map('strval', $data['styles']))) : [];
     $styleLabels = array_values(array_filter(array_map(static fn(string $item): string => $styleMap[$item] ?? '', $styles)));
@@ -871,7 +882,7 @@ function webHandleVisagismoGenerate(): never
     $images = [];
     $openaiHttpCode = 0;
     foreach ($styleLabels as $styleIndex => $styleLabel) {
-        $prompt = 'Edit this exact reference photo of a real adult client for a professional barbershop consultation. Preserve identity, facial features, natural skin texture, skin tone, face shape, age, expression, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle for this requested style: ' . $styleLabel . '. Change the beard only if the requested style explicitly asks to value or shape the beard. Keep the original head proportions and hairline. Rebuild the hair with individually readable strands, realistic density, natural direction, believable volume, subtle flyaway hairs, slight asymmetry, natural roots, realistic shadowing and a matte-to-natural shine consistent with the original light. Match the original hair texture rather than making it uniformly smooth. Do not create a wig, helmet, painted hair, plastic shine, blurred hair, artificial hairline, beauty retouch, face reshaping, skin smoothing, age change, gender change, extra people, text, logos or accessories. Do not make the client look like a model or change facial identity. The result must look like an unedited photograph taken immediately after a real haircut, with natural imperfections preserved. Face shape context: ' . $face . '. Hair texture context: ' . $texture . '. Current length context: ' . $length . '. Apply only the requested haircut and leave everything else unchanged.';
+        $prompt = 'Edit this exact reference photo of a real adult client for a professional barbershop consultation. Preserve identity, facial features, natural skin texture, skin tone, face shape, age, expression, pose, camera angle, lighting, clothing and background exactly. Apply only this requested haircut or facial-hair style: ' . $styleLabel . '. If the request is primarily a beard or moustache style, preserve the haircut and change only the facial hair. If the request is primarily a haircut, preserve the beard and change only the hair on the head. Keep the original head proportions and hairline. Rebuild hair and facial hair with individually readable strands, realistic density, natural direction, believable volume, subtle flyaway hairs, slight asymmetry, natural roots, realistic shadowing and a matte-to-natural shine consistent with the original light. Match the original hair texture rather than making it uniformly smooth. Do not create a wig, helmet, painted hair, plastic shine, blurred hair, artificial hairline, beauty retouch, face reshaping, skin smoothing, age change, gender change, extra people, text, logos or accessories. Do not make the client look like a model or change facial identity. The result must look like an unedited photograph taken immediately after a real haircut or beard trim, with natural imperfections preserved. Face shape context: ' . $face . '. Hair texture context: ' . $texture . '. Current length context: ' . $length . '. Apply only the requested style and leave everything else unchanged.';
         $edit = webVisagismoOpenAiEdit($apiKey, $model, $temporaryPath, $prompt);
         $openaiHttpCode = (int)$edit['http_code'];
         if ($openaiHttpCode >= 200 && $openaiHttpCode < 300 && $edit['generated'] !== '' && $edit['curl_error'] === '') {
