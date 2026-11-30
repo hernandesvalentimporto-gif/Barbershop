@@ -797,7 +797,7 @@ function webVisagismoOpenAiEdit(string $apiKey, string $model, string $temporary
         'prompt' => $prompt,
         'image' => $imageFile,
         'size' => '1024x1024',
-        'quality' => 'medium',
+        'quality' => 'high',
         'output_format' => 'jpeg',
     ];
     $ch = curl_init('https://api.openai.com/v1/images/edits');
@@ -871,7 +871,7 @@ function webHandleVisagismoGenerate(): never
     $images = [];
     $openaiHttpCode = 0;
     foreach ($styleLabels as $styleIndex => $styleLabel) {
-        $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle and, if requested, the beard, creating one realistic barbershop haircut simulation. Do not beautify, age, gender-swap, reshape the face, add people, text, logos or accessories. Apply only this requested style: ' . $styleLabel . '. Face shape context: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Make the result photorealistic and suitable for showing the client before a haircut.';
+        $prompt = 'Edit this exact reference photo of a real adult client for a professional barbershop consultation. Preserve identity, facial features, natural skin texture, skin tone, face shape, age, expression, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle for this requested style: ' . $styleLabel . '. Change the beard only if the requested style explicitly asks to value or shape the beard. Keep the original head proportions and hairline. Rebuild the hair with individually readable strands, realistic density, natural direction, believable volume, subtle flyaway hairs, slight asymmetry, natural roots, realistic shadowing and a matte-to-natural shine consistent with the original light. Match the original hair texture rather than making it uniformly smooth. Do not create a wig, helmet, painted hair, plastic shine, blurred hair, artificial hairline, beauty retouch, face reshaping, skin smoothing, age change, gender change, extra people, text, logos or accessories. Do not make the client look like a model or change facial identity. The result must look like an unedited photograph taken immediately after a real haircut, with natural imperfections preserved. Face shape context: ' . $face . '. Hair texture context: ' . $texture . '. Current length context: ' . $length . '. Apply only the requested haircut and leave everything else unchanged.';
         $edit = webVisagismoOpenAiEdit($apiKey, $model, $temporaryPath, $prompt);
         $openaiHttpCode = (int)$edit['http_code'];
         if ($openaiHttpCode >= 200 && $openaiHttpCode < 300 && $edit['generated'] !== '' && $edit['curl_error'] === '') {
