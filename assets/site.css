@@ -190,6 +190,20 @@ img { display: block; max-width: 100%; }
 .checkbox-field { display: flex; align-items: center; gap: 9px; min-height: 43px; }
 .checkbox-field input { width: 18px; height: 18px; accent-color: var(--gold); }
 .checkbox-field label { color: var(--text); font-size: 13px; font-weight: 700; }
+.visagismo-card { margin-bottom: 18px; }
+.visagismo-upload { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, .75fr); gap: 18px; align-items: start; }
+.visagismo-preview { min-height: 220px; padding: 12px; border: 1px dashed var(--line); border-radius: 14px; background: rgba(9, 10, 12, .55); }
+.visagismo-preview img { width: 100%; max-height: 330px; object-fit: contain; border-radius: 10px; }
+.visagismo-preview p { margin: 10px 0 0; color: var(--muted-2); font-size: 12px; text-align: center; }
+.visagismo-consent { margin: 18px 0 2px; padding: 12px 14px; border: 1px solid rgba(231, 185, 78, .24); border-radius: 10px; background: rgba(231, 185, 78, .06); }
+.visagismo-results { padding: 22px; border: 1px solid rgba(104, 203, 155, .25); border-radius: 16px; background: rgba(21, 31, 26, .72); }
+.visagismo-results h3 { margin: 0 0 4px; }
+.visagismo-results > .section-description { margin: 0 0 17px; color: var(--muted); font-size: 13px; }
+.visagismo-recommendations { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.visagismo-recommendation { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 11px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: rgba(15, 17, 20, .8); }
+.visagismo-number { color: var(--gold-bright); font-weight: 850; }
+.visagismo-recommendation h4 { margin: 0 0 5px; font-size: 15px; }
+.visagismo-recommendation p { margin: 0; color: var(--muted); font-size: 13px; }
 
 .split-layout { display: grid; grid-template-columns: minmax(290px, .72fr) minmax(0, 1.28fr); align-items: start; gap: 18px; }
 .records-list { display: grid; gap: 9px; }
@@ -294,6 +308,7 @@ img { display: block; max-width: 100%; }
     .auth-card .iphone-guide { margin-top: 14px; }
     .auth-card .iphone-guide ol { padding-left: 20px; }
     .form-grid, .form-grid.three { grid-template-columns: 1fr; }
+    .visagismo-upload, .visagismo-recommendations { grid-template-columns: 1fr; }
     .form-grid .span-full { grid-column: auto; }
     .split-layout { grid-template-columns: 1fr; }
     .appointment-card { grid-template-columns: 1fr; }

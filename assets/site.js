@@ -13,7 +13,7 @@
 
     const bootstrap = window.BARBERSHOP_BOOTSTRAP || { view: 'login' };
     const app = document.getElementById('app');
-    const routes = ['login', 'forgot', 'home', 'agenda', 'clients', 'team', 'services', 'account', 'booking', 'history', 'platform', 'reset'];
+    const routes = ['login', 'forgot', 'home', 'agenda', 'clients', 'team', 'services', 'account', 'booking', 'history', 'visagismo', 'platform', 'reset'];
     const roleLabels = { admin: 'administrador da barbearia', barber: 'barbeiro', client: 'cliente' };
     const statusLabels = {
         pending: 'Pendente',
@@ -354,10 +354,10 @@
     function navItems(role) {
         if (state.user && state.user.platform_admin) return [['platform', 'Plataforma', 'PL'], ['account', 'Conta', 'CT']];
         if (role === 'admin') return [
-            ['home', 'Início', 'IN'], ['agenda', 'Agenda', 'AG'], ['clients', 'Clientes', 'CL'], ['services', 'Serviços', 'SV'], ['more', 'Mais', '…']
+            ['home', 'Início', 'IN'], ['agenda', 'Agenda', 'AG'], ['visagismo', 'Visagismo', 'VI'], ['clients', 'Clientes', 'CL'], ['services', 'Serviços', 'SV'], ['more', 'Mais', '…']
         ];
         if (role === 'barber') return [
-            ['home', 'Início', 'IN'], ['agenda', 'Agenda', 'AG'], ['services', 'Serviços', 'SV'], ['account', 'Conta', 'CT'], ['more', 'Mais', '…']
+            ['home', 'Início', 'IN'], ['agenda', 'Agenda', 'AG'], ['visagismo', 'Visagismo', 'VI'], ['services', 'Serviços', 'SV'], ['account', 'Conta', 'CT'], ['more', 'Mais', '…']
         ];
         return [
             ['home', 'Início', 'IN'], ['agenda', 'Agenda', 'AG'], ['booking', 'Agendar', '＋'], ['history', 'Histórico', 'HI'], ['account', 'Conta', 'CT']
@@ -367,9 +367,9 @@
     function desktopNavItems(role) {
         if (state.user && state.user.platform_admin) return [['platform', 'Plataforma', 'PL'], ['account', 'Conta', 'CT']];
         if (role === 'admin') return [
-            ['home', 'Início', 'IN'], ['agenda', 'Agenda', 'AG'], ['clients', 'Clientes', 'CL'], ['team', 'Equipe', 'EQ'], ['services', 'Serviços', 'SV'], ['account', 'Conta', 'CT']
+            ['home', 'Início', 'IN'], ['agenda', 'Agenda', 'AG'], ['visagismo', 'Visagismo', 'VI'], ['clients', 'Clientes', 'CL'], ['team', 'Equipe', 'EQ'], ['services', 'Serviços', 'SV'], ['account', 'Conta', 'CT']
         ];
-        if (role === 'barber') return [['home', 'Início', 'IN'], ['agenda', 'Agenda', 'AG'], ['services', 'Serviços', 'SV'], ['account', 'Conta', 'CT']];
+        if (role === 'barber') return [['home', 'Início', 'IN'], ['agenda', 'Agenda', 'AG'], ['visagismo', 'Visagismo', 'VI'], ['services', 'Serviços', 'SV'], ['account', 'Conta', 'CT']];
         return [['home', 'Início', 'IN'], ['agenda', 'Agenda', 'AG'], ['booking', 'Agendar', '＋'], ['history', 'Histórico', 'HI'], ['account', 'Conta', 'CT']];
     }
 
@@ -404,9 +404,9 @@
             el('div', { className: 'more-menu-title', text: 'Mais opções' })
         ]);
         const options = role === 'admin'
-            ? [['clients', 'Clientes', 'CL'], ['team', 'Equipe', 'EQ'], ['services', 'Serviços', 'SV'], ['account', 'Minha conta', 'CT']]
+            ? [['visagismo', 'Visagismo', 'VI'], ['clients', 'Clientes', 'CL'], ['team', 'Equipe', 'EQ'], ['services', 'Serviços', 'SV'], ['account', 'Minha conta', 'CT']]
             : role === 'barber'
-                ? [['services', 'Serviços', 'SV'], ['account', 'Minha conta', 'CT']]
+                ? [['visagismo', 'Visagismo', 'VI'], ['services', 'Serviços', 'SV'], ['account', 'Minha conta', 'CT']]
                 : [['account', 'Minha conta', 'CT']];
         options.forEach(([view, label, symbol]) => {
             const item = button('', 'more-menu-item', () => { menu.remove(); navigate(view); });
@@ -464,7 +464,7 @@
     }
 
     function pageTitleFor(view, role) {
-        const titles = { home: 'Visão geral', platform: 'Painel da plataforma', agenda: 'Agenda', clients: 'Clientes', team: 'Equipe', services: 'Serviços', account: 'Minha conta', booking: 'Novo agendamento', history: 'Meu histórico', login: 'Entrar', forgot: 'Recuperar senha', reset: 'Redefinir senha' };
+        const titles = { home: 'Visão geral', platform: 'Painel da plataforma', agenda: 'Agenda', clients: 'Clientes', team: 'Equipe', services: 'Serviços', account: 'Minha conta', booking: 'Novo agendamento', history: 'Meu histórico', visagismo: 'Consultor de visagismo', login: 'Entrar', forgot: 'Recuperar senha', reset: 'Redefinir senha' };
         if (view === 'home' && role === 'admin') return 'Dashboard';
         return titles[view] || 'Barber Shop';
     }
@@ -677,7 +677,7 @@
     }
 
     async function renderAuthenticated() {
-        const validViews = state.user.platform_admin ? ['platform', 'account'] : state.user.role === 'admin' ? ['home', 'agenda', 'clients', 'team', 'services', 'account'] : state.user.role === 'barber' ? ['home', 'agenda', 'services', 'account'] : ['home', 'agenda', 'booking', 'history', 'account'];
+        const validViews = state.user.platform_admin ? ['platform', 'account'] : state.user.role === 'admin' ? ['home', 'agenda', 'visagismo', 'clients', 'team', 'services', 'account'] : state.user.role === 'barber' ? ['home', 'agenda', 'visagismo', 'services', 'account'] : ['home', 'agenda', 'booking', 'history', 'account'];
         if (!validViews.includes(state.view)) {
             state.view = 'home';
             const url = new URL(window.location.href);
@@ -713,6 +713,7 @@
         if (state.view === 'account') return renderAccount(content);
         if (state.view === 'booking') return renderBookingPage(content, false);
         if (state.view === 'history') return renderHistory(content);
+        if (state.view === 'visagismo') return renderVisagismo(content);
         if (renderId !== state.renderId) return null;
     }
 
@@ -1215,6 +1216,7 @@
                 el('p', { className: 'section-description', text: 'Toque em um botão para abrir a área desejada.' }),
                 el('div', { className: 'quick-actions dashboard-actions' }, [
                     quickAction('Agenda', 'Consultar e atualizar atendimentos.', 'agenda', 'AG'),
+                    quickAction('Visagismo', 'Sugerir cortes compatíveis com o cliente.', 'visagismo', 'VI'),
                     quickAction('Clientes', 'Ver, aprovar, editar e inativar clientes.', 'clients', 'CL'),
                     quickAction('Equipe', 'Gerenciar barbeiros e seus acessos.', 'team', 'EQ'),
                     quickAction('Serviços', 'Manter duração, valores e disponibilidade.', 'services', 'SV')
@@ -1232,7 +1234,7 @@
         }
         if (role === 'barber') {
             const appointments = Array.isArray(data.appointments) ? data.appointments : [];
-            content.append(pageIntro('Bom trabalho, ' + state.user.name.split(' ')[0], 'Veja sua agenda e mantenha o status de cada atendimento.', [button('Abrir agenda', 'button', () => navigate('agenda'))]));
+            content.append(pageIntro('Bom trabalho, ' + state.user.name.split(' ')[0], 'Veja sua agenda e mantenha o status de cada atendimento.', [button('Abrir agenda', 'button', () => navigate('agenda')), button('Abrir visagismo', 'button secondary', () => navigate('visagismo'))]));
             content.append(el('div', { className: 'stats-grid' }, [statCard('Atendimentos hoje', data.today_appointments)]));
             const section = el('section', { className: 'card section-card' }, [el('h3', { text: 'Próximos atendimentos' }), el('p', { className: 'section-description', text: 'Dados carregados da sua agenda.' })]);
             section.append(appointments.length ? el('div', { className: 'appointment-list' }, appointments.map((item) => appointmentCard(item, 'barber'))) : emptyState('Nenhum atendimento próximo', 'Sua agenda não tem próximos registros.'));
@@ -1391,6 +1393,69 @@
     function toggleAdminBooking(content) {
         const panel = content.querySelector('#admin-booking-panel');
         if (panel) panel.hidden = !panel.hidden;
+    }
+
+    function renderVisagismo(content) {
+        content.append(pageIntro('Consultor de visagismo', 'Ajude o cliente a escolher um corte com uma prévia segura: a foto fica somente no aparelho e não é enviada nem armazenada nesta versão.', [button('Limpar análise', 'button secondary', () => renderApp())]));
+        const preview = el('div', { className: 'visagismo-preview', hidden: true });
+        const previewImage = el('img', { alt: 'Prévia da foto do cliente' });
+        const previewCaption = el('p', { text: 'A foto permanece apenas nesta tela. Ao sair, ela é descartada.' });
+        preview.append(previewImage, previewCaption);
+        const fileInput = input('file', 'visagismo-photo', '', { accept: 'image/*', capture: 'environment' });
+        const consent = el('input', { type: 'checkbox', id: 'visagismo-consent' });
+        const faceShape = selectInput('visagismo-face', {});
+        addSelectOptions(faceShape, [
+            { id: 'oval', name: 'Oval' }, { id: 'round', name: 'Redondo' }, { id: 'square', name: 'Quadrado' },
+            { id: 'long', name: 'Alongado' }, { id: 'heart', name: 'Coração' }, { id: 'unknown', name: 'Não sei — deixar a IA sugerir' }
+        ], 'Formato do rosto (opcional)');
+        const texture = selectInput('visagismo-texture', {});
+        addSelectOptions(texture, [{ id: 'straight', name: 'Liso' }, { id: 'wavy', name: 'Ondulado' }, { id: 'curly', name: 'Cacheado' }, { id: 'coily', name: 'Crespo' }, { id: 'unknown', name: 'Não informado' }], 'Textura do cabelo');
+        const length = selectInput('visagismo-length', {});
+        addSelectOptions(length, [{ id: 'short', name: 'Curto' }, { id: 'medium', name: 'Médio' }, { id: 'long', name: 'Longo' }, { id: 'unknown', name: 'Não informado' }], 'Comprimento atual');
+        const style = selectInput('visagismo-style', {});
+        style.multiple = true;
+        style.size = 4;
+        addSelectOptions(style, [{ id: 'classic', name: 'Clássico e discreto' }, { id: 'modern', name: 'Moderno e marcante' }, { id: 'low-maintenance', name: 'Fácil de manter' }, { id: 'fade', name: 'Degradê' }, { id: 'beard', name: 'Valorizar a barba' }], 'Preferências de estilo');
+        const result = el('div', { className: 'visagismo-results', hidden: true });
+        const message = el('p', { className: 'form-message', 'aria-live': 'polite' });
+        const analyze = button('Gerar sugestões', 'button', () => {
+            message.className = 'form-message';
+            if (!consent.checked) { message.className = 'form-message error'; message.textContent = 'Confirme o consentimento do cliente antes de continuar.'; consent.focus(); return; }
+            if (!fileInput.files || !fileInput.files[0]) { message.className = 'form-message error'; message.textContent = 'Tire uma foto ou escolha uma imagem para gerar a prévia.'; fileInput.focus(); return; }
+            const selected = Array.from(style.selectedOptions).map((option) => option.value);
+            const face = faceShape.value;
+            const suggestions = [];
+            if (selected.includes('low-maintenance') || selected.includes('fade')) suggestions.push(['Degradê baixo com topo texturizado', 'Visual limpo, versátil e fácil de ajustar na rotina.']);
+            if (face === 'round') suggestions.push(['Degradê médio com volume no topo', 'Ajuda a criar linhas mais verticais e equilibrar o rosto.']);
+            if (face === 'square' || selected.includes('classic')) suggestions.push(['Corte clássico na tesoura com acabamento natural', 'Valoriza a estrutura do rosto sem exagerar nas laterais.']);
+            if (face === 'long') suggestions.push(['Crop texturizado com laterais moderadas', 'Evita alongar visualmente o rosto e mantém movimento.']);
+            if (selected.includes('beard')) suggestions.push(['Barba desenhada com degradê nas costeletas', 'Integra cabelo e barba para um acabamento uniforme.']);
+            if (!suggestions.length) suggestions.push(['Degradê médio com topo versátil', 'Uma opção equilibrada para conversar com o cliente e ajustar na prova.'], ['Corte na tesoura com textura', 'Boa alternativa para preservar comprimento e movimento.'], ['Barba curta alinhada', 'Complemento discreto para testar junto com o corte.']);
+            clear(result);
+            result.hidden = false;
+            result.append(el('h3', { text: 'Sugestões para conversar com o cliente' }), el('p', { className: 'section-description', text: 'Esta é uma prévia orientativa. A análise visual por IA será conectada na próxima etapa.' }), el('div', { className: 'visagismo-recommendations' }, suggestions.slice(0, 3).map(([title, detail], index) => el('article', { className: 'visagismo-recommendation' }, [el('span', { className: 'visagismo-number', text: String(index + 1).padStart(2, '0') }), el('div', {}, [el('h4', { text: title }), el('p', { text: detail })])]))));
+            message.className = 'form-message success';
+            message.textContent = 'Sugestões geradas. A foto não foi enviada ao servidor.';
+        });
+        fileInput.addEventListener('change', () => {
+            const file = fileInput.files && fileInput.files[0];
+            if (!file) { preview.hidden = true; return; }
+            if (!file.type.startsWith('image/')) { fileInput.value = ''; message.className = 'form-message error'; message.textContent = 'Escolha um arquivo de imagem.'; return; }
+            const url = URL.createObjectURL(file);
+            previewImage.src = url;
+            preview.hidden = false;
+            result.hidden = true;
+            message.textContent = 'Foto pronta para análise local.';
+        });
+        const panel = el('section', { className: 'card form-card visagismo-card' }, [
+            el('h3', { text: 'Foto e preferências' }),
+            el('p', { text: 'Use a câmera do celular ou escolha uma foto. Evite registrar documentos ou outras pessoas no enquadramento.' }),
+            el('div', { className: 'visagismo-upload' }, [field('Foto do cliente', fileInput), preview]),
+            el('div', { className: 'checkbox-field visagismo-consent' }, [consent, el('label', { htmlFor: 'visagismo-consent', text: 'O cliente autorizou o uso da imagem para esta recomendação.' })]),
+            el('div', { className: 'form-grid three' }, [field('Formato do rosto', faceShape), field('Textura do cabelo', texture), field('Comprimento atual', length), field('Preferências (Ctrl/Cmd para várias)', style)]),
+            el('div', { className: 'form-actions' }, [analyze, message])
+        ]);
+        content.append(panel, result);
     }
 
     async function renderAdminBookingForm(panel, date, admin = true) {

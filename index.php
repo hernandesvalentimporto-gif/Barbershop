@@ -7,7 +7,7 @@ header('Referrer-Policy: no-referrer');
 header('X-Content-Type-Options: nosniff');
 $assetVersion = (string) max(filemtime(__DIR__ . '/assets/site.js') ?: 0, filemtime(__DIR__ . '/assets/site.css') ?: 0);
 
-$allowedViews = ['login', 'forgot', 'home', 'agenda', 'clients', 'team', 'services', 'account', 'booking', 'history', 'reset'];
+$allowedViews = ['login', 'forgot', 'home', 'agenda', 'clients', 'team', 'services', 'account', 'booking', 'history', 'visagismo', 'reset'];
 $requestedView = isset($_GET['view']) ? (string)$_GET['view'] : 'login';
 $view = in_array($requestedView, $allowedViews, true) ? $requestedView : 'login';
 ?><!doctype html>
