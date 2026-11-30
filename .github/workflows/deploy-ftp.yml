@@ -53,7 +53,7 @@ jobs:
           chmod 600 openai.local.php
           if [ -n "$BARBERSHOP_NVIDIA_API_KEY" ]; then
             nvidia_b64="$(printf %s "$BARBERSHOP_NVIDIA_API_KEY" | base64 -w0)"
-            printf "%s\n" "<?php" "return [" "  'api_key' => base64_decode('$nvidia_b64')," "  'model' => 'black-forest-labs/flux.1-kontext-dev'," "];" > nvidia.local.php
+            printf "%s\n" "<?php" "return [" "  'api_key' => base64_decode('$nvidia_b64')," "  'model' => 'black-forest-labs/flux.2-klein-4b'," "];" > nvidia.local.php
             chmod 600 nvidia.local.php
           fi
 

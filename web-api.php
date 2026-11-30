@@ -873,13 +873,11 @@ function webHandleVisagismoGenerate(): never
         $nvidiaAttempted = true;
         $nvidiaPayload = [
             'prompt' => $prompt,
-            'image' => 'data:image/jpeg;base64,' . base64_encode($binary),
-            'aspect_ratio' => 'match_input_image',
-            'steps' => 28,
-            'cfg_scale' => 3.5,
-            'seed' => random_int(1, 2147483647),
+            'mode' => 'Image Editing',
+            'image' => ['data:image/jpeg;base64,' . base64_encode($binary)],
+            'steps' => 4,
         ];
-        $nvidiaHandle = curl_init('https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-kontext-dev');
+        $nvidiaHandle = curl_init('https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b');
         if ($nvidiaHandle !== false) {
             curl_setopt_array($nvidiaHandle, [
                 CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => 45,
