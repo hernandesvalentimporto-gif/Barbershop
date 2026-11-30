@@ -201,6 +201,7 @@ img { display: block; max-width: 100%; }
 .visagismo-results { padding: 22px; border: 1px solid rgba(104, 203, 155, .25); border-radius: 16px; background: rgba(21, 31, 26, .72); }
 .visagismo-results h3 { margin: 0 0 4px; }
 .visagismo-results > .section-description { margin: 0 0 17px; color: var(--muted); font-size: 13px; }
+.visagismo-style-result + .visagismo-style-result { margin-top: 20px; }
 .visagismo-comparison { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .visagismo-comparison figure { margin: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: rgba(15, 17, 20, .85); }
 .visagismo-comparison img { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }

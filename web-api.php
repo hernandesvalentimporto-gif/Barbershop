@@ -788,6 +788,36 @@ function webHandleMailTest(): never
     webJsonResponse(['ok' => (bool)$result['ok'], 'result' => $result]);
 }
 
+/** @return array{http_code:int, generated:string, curl_error:string} */
+function webVisagismoOpenAiEdit(string $apiKey, string $model, string $temporaryPath, string $prompt): array
+{
+    $imageFile = new CURLFile($temporaryPath, 'image/jpeg', 'client-photo.jpg');
+    $postFields = [
+        'model' => $model,
+        'prompt' => $prompt,
+        'image' => $imageFile,
+        'size' => '1024x1024',
+        'quality' => 'medium',
+        'output_format' => 'jpeg',
+    ];
+    $ch = curl_init('https://api.openai.com/v1/images/edits');
+    if ($ch === false) {
+        return ['http_code' => 0, 'generated' => '', 'curl_error' => 'curl_init'];
+    }
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 75000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 60, CURLOPT_NOSIGNAL => true,
+        CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $apiKey],
+        CURLOPT_POSTFIELDS => $postFields,
+    ]);
+    $response = curl_exec($ch);
+    $curlError = curl_error($ch);
+    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    $responseData = is_string($response) ? json_decode($response, true) : null;
+    $generated = is_array($responseData) ? (string)($responseData['data'][0]['b64_json'] ?? '') : '';
+    return ['http_code' => $httpCode, 'generated' => $generated, 'curl_error' => $curlError];
+}
+
 function webHandleVisagismoGenerate(): never
 {
     webRequireMethod('POST');
@@ -828,7 +858,6 @@ function webHandleVisagismoGenerate(): never
     $face = is_string($data['face_shape'] ?? null) ? trim($data['face_shape']) : 'unknown';
     $texture = is_string($data['texture'] ?? null) ? trim($data['texture']) : 'unknown';
     $length = is_string($data['length'] ?? null) ? trim($data['length']) : 'unknown';
-    $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle and, if requested, the beard, creating a realistic barbershop haircut simulation. Do not beautify, age, gender-swap, reshape the face, add people, text, logos or accessories. Desired style: ' . implode(', ', $styleLabels) . '. Face shape context: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Make the result photorealistic and suitable for showing the client before a haircut.';
     $temporaryPath = tempnam(sys_get_temp_dir(), 'barbershop-visagismo-');
     if ($temporaryPath === false || file_put_contents($temporaryPath, $binary) !== strlen($binary)) {
         if (is_string($temporaryPath)) @unlink($temporaryPath);
@@ -838,79 +867,42 @@ function webHandleVisagismoGenerate(): never
     if (!function_exists('curl_init') || !class_exists('CURLFile')) {
         webError('visagismo_curl_unavailable', 503);
     }
-    $imageFile = new CURLFile($temporaryPath, 'image/jpeg', 'client-photo.jpg');
+    $model = (string)($openai['model'] ?? 'gpt-image-1.5');
+    $images = [];
     $openaiHttpCode = 0;
-    $postFields = [
-        'model' => (string)($openai['model'] ?? 'gpt-image-1.5'),
-        'prompt' => $prompt,
-        'image' => $imageFile,
-        'size' => '1024x1024',
-        'quality' => 'medium',
-        'output_format' => 'jpeg',
-    ];
-    $ch = curl_init('https://api.openai.com/v1/images/edits');
-    if ($ch === false) webError('visagismo_provider_error', 502);
-    curl_setopt_array($ch, [
-        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 75000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 60, CURLOPT_NOSIGNAL => true,
-        CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $apiKey],
-        CURLOPT_POSTFIELDS => $postFields,
-    ]);
-    $response = curl_exec($ch);
-    $curlError = curl_error($ch);
-    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $openaiHttpCode = $httpCode;
-    curl_close($ch);
-    $responseData = is_string($response) ? json_decode($response, true) : null;
-    $generated = is_array($responseData) ? (string)($responseData['data'][0]['b64_json'] ?? '') : '';
-    if ($httpCode >= 200 && $httpCode < 300 && $generated !== '' && $curlError === '') {
-        unset($binary, $postFields, $imageFile, $apiKey);
-        webJsonResponse(['ok' => true, 'image_base64' => $generated, 'mime_type' => 'image/jpeg', 'style_label' => implode(', ', $styleLabels), 'provider' => 'openai']);
-    }
-
-    $nvidia = webConfig()['nvidia'] ?? [];
-    $nvidiaKey = trim((string)($nvidia['api_key'] ?? ''));
-    $nvidiaAttempted = false;
-    $nvidiaHttpCode = 0;
-    if ($nvidiaKey !== '' && !str_contains($nvidiaKey, 'PREENCHA_')) {
-        $nvidiaAttempted = true;
-        $nvidiaImageFile = new CURLFile($temporaryPath, 'image/jpeg', 'client-photo.jpg');
-        $nvidiaPayload = [
-            'model' => 'black-forest-labs/flux.2-klein-4b',
-            'prompt' => $prompt,
-            'image' => $nvidiaImageFile,
-            'n' => 1,
-            'response_format' => 'b64_json',
-        ];
-        $nvidiaHandle = curl_init('https://ai.api.nvidia.com/v1/images/edits');
-        if ($nvidiaHandle !== false) {
-            curl_setopt_array($nvidiaHandle, [
-                CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 75000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 60, CURLOPT_NOSIGNAL => true,
-                CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $nvidiaKey],
-                CURLOPT_POSTFIELDS => $nvidiaPayload,
-            ]);
-            $nvidiaResponse = curl_exec($nvidiaHandle);
-            $nvidiaError = curl_error($nvidiaHandle);
-            $nvidiaCode = (int)curl_getinfo($nvidiaHandle, CURLINFO_HTTP_CODE);
-            $nvidiaHttpCode = $nvidiaCode;
-            curl_close($nvidiaHandle);
-            $nvidiaData = is_string($nvidiaResponse) ? json_decode($nvidiaResponse, true) : null;
-            $nvidiaGenerated = is_array($nvidiaData) ? (string)($nvidiaData['data'][0]['b64_json'] ?? '') : '';
-            if ($nvidiaCode >= 200 && $nvidiaCode < 300 && $nvidiaGenerated !== '' && $nvidiaError === '') {
-                unset($binary, $postFields, $imageFile, $apiKey, $nvidiaPayload, $nvidiaImageFile, $nvidiaKey);
-                webJsonResponse(['ok' => true, 'image_base64' => $nvidiaGenerated, 'mime_type' => 'image/jpeg', 'style_label' => implode(', ', $styleLabels), 'provider' => 'nvidia']);
-            }
+    foreach ($styleLabels as $styleIndex => $styleLabel) {
+        $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle and, if requested, the beard, creating one realistic barbershop haircut simulation. Do not beautify, age, gender-swap, reshape the face, add people, text, logos or accessories. Apply only this requested style: ' . $styleLabel . '. Face shape context: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Make the result photorealistic and suitable for showing the client before a haircut.';
+        $edit = webVisagismoOpenAiEdit($apiKey, $model, $temporaryPath, $prompt);
+        $openaiHttpCode = (int)$edit['http_code'];
+        if ($openaiHttpCode >= 200 && $openaiHttpCode < 300 && $edit['generated'] !== '' && $edit['curl_error'] === '') {
+            $images[] = [
+                'style' => $styles[$styleIndex] ?? null,
+                'style_label' => $styleLabel,
+                'image_base64' => $edit['generated'],
+                'mime_type' => 'image/jpeg',
+            ];
+            continue;
         }
+        break;
     }
-    unset($binary, $postFields, $imageFile, $apiKey, $nvidiaPayload, $nvidiaImageFile, $nvidiaKey);
-    if ($nvidiaHttpCode === 401 || $nvidiaHttpCode === 403) webError('visagismo_nvidia_auth_error', 502);
-    if ($nvidiaHttpCode === 429) webError('visagismo_nvidia_rate_error', 429);
-    if ($nvidiaHttpCode === 400 || $nvidiaHttpCode === 422) webError('visagismo_nvidia_request_error', 422);
+    if (count($images) === count($styleLabels)) {
+        $first = $images[0];
+        unset($binary, $apiKey);
+        webJsonResponse([
+            'ok' => true,
+            'images' => $images,
+            'image_base64' => $first['image_base64'],
+            'mime_type' => 'image/jpeg',
+            'style_label' => implode(', ', $styleLabels),
+            'provider' => 'openai',
+        ]);
+    }
+    unset($binary, $apiKey);
     if ($openaiHttpCode === 401 || $openaiHttpCode === 403) webError('visagismo_openai_auth_error', 502);
     if ($openaiHttpCode === 429) webError('visagismo_openai_rate_error', 429);
     if ($openaiHttpCode === 400 || $openaiHttpCode === 422) webError('visagismo_openai_request_error', 422);
     if ($openaiHttpCode > 0) webError('visagismo_openai_provider_error', 502);
-    if ($nvidiaAttempted) webError('visagismo_nvidia_provider_error', 502);
-    webError('visagismo_nvidia_not_configured', 503);
+    webError('visagismo_provider_error', 502);
 }
 
 function webDelegateToApi(string $action): never
