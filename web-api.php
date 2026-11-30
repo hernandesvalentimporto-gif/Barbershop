@@ -831,7 +831,7 @@ function webHandleVisagismoGenerate(): never
     $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle and, if requested, the beard, creating a realistic barbershop haircut simulation. Do not beautify, age, gender-swap, reshape the face, add people, text, logos or accessories. Desired style: ' . implode(', ', $styleLabels) . '. Face shape context: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Make the result photorealistic and suitable for showing the client before a haircut.';
     $payload = [
         'prompt' => $prompt,
-        'image' => base64_encode($binary),
+        'image' => $image,
         'aspect_ratio' => 'match_input_image',
         'steps' => 28,
         'cfg_scale' => 3.5,
@@ -840,7 +840,7 @@ function webHandleVisagismoGenerate(): never
     $ch = curl_init('https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-kontext-dev');
     if ($ch === false) webError('visagismo_provider_error', 502);
     curl_setopt_array($ch, [
-        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 120,
+        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 90, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 85,
         CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json', 'Authorization: Bearer ' . $apiKey],
         CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
     ]);

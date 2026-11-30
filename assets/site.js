@@ -78,6 +78,7 @@
         visagismo_rate_limited: 'Aguarde alguns minutos antes de gerar outra simulação.',
         visagismo_provider_error: 'A NVIDIA não conseguiu gerar a simulação agora. Tente outra foto ou estilo.',
         visagismo_filtered: 'A NVIDIA bloqueou esta solicitação. Tente uma foto e um estilo diferentes.',
+        visagismo_timeout: 'A NVIDIA demorou mais que o limite permitido. Tente novamente em instantes.',
         request_too_large: 'A foto ficou muito grande. Tente outra imagem.'
     };
     const serviceReferences = [
@@ -488,6 +489,7 @@
         const query = new URLSearchParams({ action, ...params });
         const headers = { Accept: 'application/json' };
         const request = { method, credentials: 'same-origin', headers };
+        if (options.signal) request.signal = options.signal;
         if (method !== 'GET' && method !== 'HEAD') {
             headers['Content-Type'] = 'application/json';
             headers['X-CSRF-Token'] = state.csrf || '';
@@ -1432,8 +1434,10 @@
             setButtonBusy(analyze, true, 'Gerando simulação...');
             message.className = 'form-message';
             message.textContent = 'Enviando a foto com segurança e aguardando a NVIDIA...';
+            const controller = new AbortController();
+            const timeout = window.setTimeout(() => controller.abort(), 130000);
             try {
-                const response = await api('visagismo_generate', { method: 'POST', body: { image: selectedDataUrl, consent: true, face_shape: faceShape.value || 'unknown', texture: texture.value || 'unknown', length: length.value || 'unknown', styles: selected } });
+                const response = await api('visagismo_generate', { method: 'POST', signal: controller.signal, body: { image: selectedDataUrl, consent: true, face_shape: faceShape.value || 'unknown', texture: texture.value || 'unknown', length: length.value || 'unknown', styles: selected } });
                 clear(result);
                 result.hidden = false;
                 const after = `data:${response.mime_type || 'image/jpeg'};base64,${response.image_base64}`;
@@ -1442,8 +1446,8 @@
                 message.textContent = 'Simulação gerada. A foto não foi armazenada pelo aplicativo.';
             } catch (error) {
                 message.className = 'form-message error';
-                message.textContent = friendlyError(error);
-            } finally { setButtonBusy(analyze, false); }
+                message.textContent = error && error.name === 'AbortError' ? errorLabels.visagismo_timeout : friendlyError(error);
+            } finally { window.clearTimeout(timeout); setButtonBusy(analyze, false); }
         });
         const preparePhoto = (file) => new Promise((resolve, reject) => {
             if (!file || !file.size || file.size > 15728640) return reject(new Error('invalid_image'));
