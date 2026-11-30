@@ -835,7 +835,10 @@ function webHandleVisagismoGenerate(): never
         webError('visagismo_provider_error', 502);
     }
     register_shutdown_function(static function () use ($temporaryPath): void { @unlink($temporaryPath); });
-    $imageFile = curl_file_create($temporaryPath, 'image/jpeg', 'client-photo.jpg');
+    if (!function_exists('curl_init') || !class_exists('CURLFile')) {
+        webError('visagismo_curl_unavailable', 503);
+    }
+    $imageFile = new CURLFile($temporaryPath, 'image/jpeg', 'client-photo.jpg');
     $postFields = [
         'model' => (string)($openai['model'] ?? 'gpt-image-1'),
         'prompt' => $prompt,
@@ -859,6 +862,8 @@ function webHandleVisagismoGenerate(): never
     $responseData = is_string($response) ? json_decode($response, true) : null;
     $generated = is_array($responseData) ? (string)($responseData['data'][0]['b64_json'] ?? '') : '';
     if ($httpCode === 400 || $httpCode === 422) webError('visagismo_openai_request_error', 422);
+    if ($httpCode === 401) webError('visagismo_openai_auth_error', 502);
+    if ($httpCode === 429) webError('visagismo_openai_rate_error', 429);
     if ($httpCode < 200 || $httpCode >= 300 || $generated === '' || $curlError !== '') {
         webError('visagismo_openai_provider_error', 502);
     }

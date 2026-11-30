@@ -76,7 +76,10 @@
         visagismo_not_configured: 'A IA de visagismo ainda não está configurada no servidor.',
         visagismo_openai_not_configured: 'A chave da OpenAI ainda não está configurada no servidor.',
         visagismo_openai_request_error: 'A OpenAI recusou a foto ou os parâmetros enviados. Tente uma foto JPG nítida e outro estilo.',
+        visagismo_openai_auth_error: 'A chave da OpenAI foi recusada pelo servidor. O administrador precisa revisar o Secret da OpenAI.',
+        visagismo_openai_rate_error: 'A OpenAI informou limite de uso ou créditos insuficientes. Verifique a conta da OpenAI antes de tentar novamente.',
         visagismo_openai_provider_error: 'A OpenAI não conseguiu gerar a simulação agora. Tente novamente em instantes.',
+        visagismo_curl_unavailable: 'O servidor não possui o componente necessário para conectar à OpenAI. O administrador precisa habilitar o cURL no PHP.',
         visagismo_invalid_image: 'A foto não pôde ser preparada. Escolha outra imagem.',
         visagismo_rate_limited: 'Aguarde alguns minutos antes de gerar outra simulação.',
         visagismo_provider_error: 'A NVIDIA não conseguiu gerar a simulação agora. Tente outra foto ou estilo.',
@@ -1437,7 +1440,7 @@
             if (!selected.length) { message.className = 'form-message error'; message.textContent = 'Escolha pelo menos um estilo para simular.'; style.focus(); return; }
             setButtonBusy(analyze, true, 'Gerando simulação...');
             message.className = 'form-message';
-            message.textContent = 'Enviando a foto com segurança e aguardando a NVIDIA...';
+            message.textContent = 'Enviando a foto com segurança e aguardando a OpenAI...';
             const controller = new AbortController();
             const timeout = window.setTimeout(() => controller.abort(), 90000);
             try {
