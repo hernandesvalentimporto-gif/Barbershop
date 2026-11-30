@@ -72,7 +72,13 @@
         barbershop_not_found: 'Barbearia não encontrada.',
         payment_not_configured: 'O pagamento ainda não está configurado no servidor.',
         payment_provider_error: 'O provedor de pagamento não aceitou o checkout agora.',
-        csrf_unavailable: 'Não foi possível iniciar a proteção da sessão.'
+        csrf_unavailable: 'Não foi possível iniciar a proteção da sessão.',
+        visagismo_not_configured: 'A IA de visagismo ainda não está configurada no servidor.',
+        visagismo_invalid_image: 'A foto não pôde ser preparada. Escolha outra imagem.',
+        visagismo_rate_limited: 'Aguarde alguns minutos antes de gerar outra simulação.',
+        visagismo_provider_error: 'A NVIDIA não conseguiu gerar a simulação agora. Tente outra foto ou estilo.',
+        visagismo_filtered: 'A NVIDIA bloqueou esta solicitação. Tente uma foto e um estilo diferentes.',
+        request_too_large: 'A foto ficou muito grande. Tente outra imagem.'
     };
     const serviceReferences = [
         ['Corte Máquina', 3500],
@@ -1396,77 +1402,87 @@
     }
 
     function renderVisagismo(content) {
-        content.append(pageIntro('Consultor de visagismo', 'Ajude o cliente a escolher um corte com uma prévia segura: a foto fica somente no aparelho e não é enviada nem armazenada nesta versão.', [button('Limpar análise', 'button secondary', () => renderApp())]));
+        content.append(pageIntro('Consultor de visagismo', 'Envie uma foto autorizada para simular o corte escolhido. A foto é usada somente durante esta geração e não é salva no sistema.', [button('Limpar análise', 'button secondary', () => renderApp())]));
         const preview = el('div', { className: 'visagismo-preview', hidden: true });
-        const previewImage = el('img', { alt: 'Prévia da foto do cliente' });
-        const previewCaption = el('p', { text: 'A foto permanece apenas nesta tela. Ao sair, ela é descartada.' });
-        preview.append(previewImage, previewCaption);
+        const previewImage = el('img', { alt: 'Foto original do cliente' });
+        preview.append(previewImage, el('p', { text: 'A foto original fica somente nesta tela até você sair.' }));
         const cameraInput = input('file', 'visagismo-camera', '', { accept: 'image/*', capture: 'environment' });
         const galleryInput = input('file', 'visagismo-gallery', '', { accept: 'image/*' });
         let selectedFile = null;
+        let selectedDataUrl = '';
         const fileStatus = el('div', { className: 'field-hint', text: 'Nenhuma foto selecionada.' });
         const consent = el('input', { type: 'checkbox', id: 'visagismo-consent' });
         const faceShape = selectInput('visagismo-face', {});
-        addSelectOptions(faceShape, [
-            { id: 'oval', name: 'Oval' }, { id: 'round', name: 'Redondo' }, { id: 'square', name: 'Quadrado' },
-            { id: 'long', name: 'Alongado' }, { id: 'heart', name: 'Coração' }, { id: 'unknown', name: 'Não sei — deixar a IA sugerir' }
-        ], 'Formato do rosto (opcional)');
+        addSelectOptions(faceShape, [{ id: 'oval', name: 'Oval' }, { id: 'round', name: 'Redondo' }, { id: 'square', name: 'Quadrado' }, { id: 'long', name: 'Alongado' }, { id: 'heart', name: 'Coração' }, { id: 'unknown', name: 'Não sei — deixar a IA sugerir' }], 'Formato do rosto (opcional)');
         const texture = selectInput('visagismo-texture', {});
         addSelectOptions(texture, [{ id: 'straight', name: 'Liso' }, { id: 'wavy', name: 'Ondulado' }, { id: 'curly', name: 'Cacheado' }, { id: 'coily', name: 'Crespo' }, { id: 'unknown', name: 'Não informado' }], 'Textura do cabelo');
         const length = selectInput('visagismo-length', {});
         addSelectOptions(length, [{ id: 'short', name: 'Curto' }, { id: 'medium', name: 'Médio' }, { id: 'long', name: 'Longo' }, { id: 'unknown', name: 'Não informado' }], 'Comprimento atual');
         const style = selectInput('visagismo-style', {});
         style.multiple = true;
-        style.size = 4;
-        addSelectOptions(style, [{ id: 'classic', name: 'Clássico e discreto' }, { id: 'modern', name: 'Moderno e marcante' }, { id: 'low-maintenance', name: 'Fácil de manter' }, { id: 'fade', name: 'Degradê' }, { id: 'beard', name: 'Valorizar a barba' }], 'Preferências de estilo');
+        style.size = 5;
+        addSelectOptions(style, [{ id: 'classic', name: 'Clássico e discreto' }, { id: 'modern', name: 'Moderno e marcante' }, { id: 'low-maintenance', name: 'Fácil de manter' }, { id: 'fade', name: 'Degradê' }, { id: 'beard', name: 'Valorizar a barba' }], null);
         const result = el('div', { className: 'visagismo-results', hidden: true });
         const message = el('p', { className: 'form-message', 'aria-live': 'polite' });
-        const analyze = button('Gerar sugestões', 'button', () => {
-            message.className = 'form-message';
+        const analyze = button('Gerar Antes e Depois', 'button', async () => {
             if (!consent.checked) { message.className = 'form-message error'; message.textContent = 'Confirme o consentimento do cliente antes de continuar.'; consent.focus(); return; }
-            if (!selectedFile) { message.className = 'form-message error'; message.textContent = 'Tire uma foto ou escolha uma imagem para gerar a prévia.'; cameraInput.focus(); return; }
+            if (!selectedFile || !selectedDataUrl) { message.className = 'form-message error'; message.textContent = 'Tire uma foto ou escolha uma imagem para gerar a simulação.'; cameraInput.focus(); return; }
             const selected = Array.from(style.selectedOptions).map((option) => option.value);
-            const face = faceShape.value;
-            const suggestions = [];
-            if (selected.includes('low-maintenance') || selected.includes('fade')) suggestions.push(['Degradê baixo com topo texturizado', 'Visual limpo, versátil e fácil de ajustar na rotina.']);
-            if (face === 'round') suggestions.push(['Degradê médio com volume no topo', 'Ajuda a criar linhas mais verticais e equilibrar o rosto.']);
-            if (face === 'square' || selected.includes('classic')) suggestions.push(['Corte clássico na tesoura com acabamento natural', 'Valoriza a estrutura do rosto sem exagerar nas laterais.']);
-            if (face === 'long') suggestions.push(['Crop texturizado com laterais moderadas', 'Evita alongar visualmente o rosto e mantém movimento.']);
-            if (selected.includes('beard')) suggestions.push(['Barba desenhada com degradê nas costeletas', 'Integra cabelo e barba para um acabamento uniforme.']);
-            if (!suggestions.length) suggestions.push(['Degradê médio com topo versátil', 'Uma opção equilibrada para conversar com o cliente e ajustar na prova.'], ['Corte na tesoura com textura', 'Boa alternativa para preservar comprimento e movimento.'], ['Barba curta alinhada', 'Complemento discreto para testar junto com o corte.']);
-            clear(result);
-            result.hidden = false;
-            result.append(el('h3', { text: 'Sugestões para conversar com o cliente' }), el('p', { className: 'section-description', text: 'Esta é uma prévia orientativa. A análise visual por IA será conectada na próxima etapa.' }), el('div', { className: 'visagismo-recommendations' }, suggestions.slice(0, 3).map(([title, detail], index) => el('article', { className: 'visagismo-recommendation' }, [el('span', { className: 'visagismo-number', text: String(index + 1).padStart(2, '0') }), el('div', {}, [el('h4', { text: title }), el('p', { text: detail })])]))));
-            message.className = 'form-message success';
-            message.textContent = 'Sugestões geradas. A foto não foi enviada ao servidor.';
+            if (!selected.length) { message.className = 'form-message error'; message.textContent = 'Escolha pelo menos um estilo para simular.'; style.focus(); return; }
+            setButtonBusy(analyze, true, 'Gerando simulação...');
+            message.className = 'form-message';
+            message.textContent = 'Enviando a foto com segurança e aguardando a NVIDIA...';
+            try {
+                const response = await api('visagismo_generate', { method: 'POST', body: { image: selectedDataUrl, consent: true, face_shape: faceShape.value || 'unknown', texture: texture.value || 'unknown', length: length.value || 'unknown', styles: selected } });
+                clear(result);
+                result.hidden = false;
+                const after = `data:${response.mime_type || 'image/jpeg'};base64,${response.image_base64}`;
+                result.append(el('h3', { text: 'Comparação visual' }), el('p', { className: 'section-description', text: `Simulação: ${response.style_label || selected.join(', ')}. O resultado é uma referência visual e deve ser confirmado com o cliente.` }), el('div', { className: 'visagismo-comparison' }, [el('figure', {}, [el('img', { src: previewImage.src, alt: 'Antes — foto original do cliente' }), el('figcaption', { text: 'Antes — foto original' })]), el('figure', {}, [el('img', { src: after, alt: 'Depois — simulação do corte' }), el('figcaption', { text: 'Depois — simulação' })])]), el('p', { className: 'visagismo-disclaimer', text: 'A imagem gerada é apenas uma simulação. O cabelo real pode variar conforme textura, volume e execução do corte.' }));
+                message.className = 'form-message success';
+                message.textContent = 'Simulação gerada. A foto não foi armazenada pelo aplicativo.';
+            } catch (error) {
+                message.className = 'form-message error';
+                message.textContent = friendlyError(error);
+            } finally { setButtonBusy(analyze, false); }
         });
-        const handlePhoto = (event) => {
+        const preparePhoto = (file) => new Promise((resolve, reject) => {
+            if (!file || !file.type.startsWith('image/')) return reject(new Error('invalid_image'));
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error('invalid_image'));
+            reader.onload = () => {
+                const image = new Image();
+                image.onerror = () => reject(new Error('invalid_image'));
+                image.onload = () => {
+                    const maxSide = 1280;
+                    const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+                    const canvas = document.createElement('canvas');
+                    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+                    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+                    resolve(canvas.toDataURL('image/jpeg', 0.82));
+                };
+                image.src = String(reader.result || '');
+            };
+            reader.readAsDataURL(file);
+        });
+        const handlePhoto = async (event) => {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
-            if (!file.type.startsWith('image/')) { event.target.value = ''; message.className = 'form-message error'; message.textContent = 'Escolha um arquivo de imagem.'; return; }
             selectedFile = file;
-            const reader = new FileReader();
-            reader.onload = () => {
-                previewImage.src = String(reader.result || '');
+            fileStatus.textContent = 'Preparando foto...';
+            try {
+                selectedDataUrl = await preparePhoto(file);
+                previewImage.src = selectedDataUrl;
                 preview.hidden = false;
                 result.hidden = true;
-                fileStatus.textContent = `Foto selecionada: ${file.name}`;
+                fileStatus.textContent = `Foto pronta: ${file.name}`;
                 message.className = 'form-message';
-                message.textContent = 'Foto pronta para análise local.';
-            };
-            reader.onerror = () => { message.className = 'form-message error'; message.textContent = 'Não foi possível abrir esta foto. Tente outra imagem.'; };
-            reader.readAsDataURL(file);
+                message.textContent = 'Foto pronta. Escolha o estilo e gere o Antes e Depois.';
+            } catch (_) { selectedFile = null; selectedDataUrl = ''; message.className = 'form-message error'; message.textContent = 'Não foi possível preparar esta foto. Tente outra imagem.'; }
         };
         cameraInput.addEventListener('change', handlePhoto);
         galleryInput.addEventListener('change', handlePhoto);
-        const panel = el('section', { className: 'card form-card visagismo-card' }, [
-            el('h3', { text: 'Foto e preferências' }),
-            el('p', { text: 'Use a câmera do celular ou escolha uma foto. Evite registrar documentos ou outras pessoas no enquadramento.' }),
-            el('div', { className: 'visagismo-upload' }, [el('div', { className: 'visagismo-photo-actions' }, [field('Tirar foto com a câmera', cameraInput), field('Escolher foto da galeria', galleryInput), fileStatus]), preview]),
-            el('div', { className: 'checkbox-field visagismo-consent' }, [consent, el('label', { htmlFor: 'visagismo-consent', text: 'O cliente autorizou o uso da imagem para esta recomendação.' })]),
-            el('div', { className: 'form-grid three' }, [field('Formato do rosto', faceShape), field('Textura do cabelo', texture), field('Comprimento atual', length), field('Preferências (Ctrl/Cmd para várias)', style)]),
-            el('div', { className: 'form-actions' }, [analyze, message])
-        ]);
+        const panel = el('section', { className: 'card form-card visagismo-card' }, [el('h3', { text: 'Foto e preferências' }), el('p', { text: 'Use a câmera do celular ou escolha uma foto. Evite documentos e outras pessoas no enquadramento.' }), el('div', { className: 'visagismo-upload' }, [el('div', { className: 'visagismo-photo-actions' }, [field('Tirar foto com a câmera', cameraInput), field('Escolher foto da galeria', galleryInput), fileStatus]), preview]), el('div', { className: 'checkbox-field visagismo-consent' }, [consent, el('label', { htmlFor: 'visagismo-consent', text: 'O cliente autorizou o uso da imagem para esta simulação.' })]), el('div', { className: 'form-grid three' }, [field('Formato do rosto', faceShape), field('Textura do cabelo', texture), field('Comprimento atual', length), field('Escolha os estilos (pode marcar vários)', style)]), el('div', { className: 'form-actions' }, [analyze, message])]);
         content.append(panel, result);
     }
 

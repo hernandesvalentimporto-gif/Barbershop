@@ -788,6 +788,77 @@ function webHandleMailTest(): never
     webJsonResponse(['ok' => (bool)$result['ok'], 'result' => $result]);
 }
 
+function webHandleVisagismoGenerate(): never
+{
+    webRequireMethod('POST');
+    $context = webAuthenticatedContext(true);
+    $role = (string)($context['user']['role'] ?? '');
+    if (!in_array($role, ['admin', 'barber'], true)) {
+        webError('forbidden', 403);
+    }
+    $data = webReadJsonBody();
+    if (($data['consent'] ?? false) !== true) {
+        webError('visagismo_consent_required', 422);
+    }
+    $image = is_string($data['image'] ?? null) ? trim($data['image']) : '';
+    if (preg_match('#^data:image/jpeg;base64,([A-Za-z0-9+/=]+)$#', $image, $matches) !== 1) {
+        webError('visagismo_invalid_image', 422);
+    }
+    $binary = base64_decode($matches[1], true);
+    if (!is_string($binary) || strlen($binary) < 1000 || strlen($binary) > 5242880 || substr($binary, 0, 3) !== "\xFF\xD8\xFF") {
+        webError('visagismo_invalid_image', 422);
+    }
+    if (!webRateLimitAllowed('visagismo', [(string)$context['user']['id'], webClientIdentifier()], 5, 900)) {
+        webError('visagismo_rate_limited', 429);
+    }
+    $nvidia = webConfig()['nvidia'] ?? [];
+    $apiKey = trim((string)($nvidia['api_key'] ?? ''));
+    if ($apiKey === '' || str_contains($apiKey, 'PREENCHA_')) {
+        webError('visagismo_not_configured', 503);
+    }
+    $styleMap = [
+        'classic' => 'clássico e discreto', 'modern' => 'moderno e marcante',
+        'low-maintenance' => 'fácil de manter', 'fade' => 'degradê', 'beard' => 'valorizar a barba'
+    ];
+    $styles = is_array($data['styles'] ?? null) ? array_values(array_filter(array_map('strval', $data['styles']))) : [];
+    $styleLabels = array_values(array_filter(array_map(static fn(string $item): string => $styleMap[$item] ?? '', $styles)));
+    if (!$styleLabels) {
+        webError('visagismo_invalid_style', 422);
+    }
+    $face = is_string($data['face_shape'] ?? null) ? trim($data['face_shape']) : 'unknown';
+    $texture = is_string($data['texture'] ?? null) ? trim($data['texture']) : 'unknown';
+    $length = is_string($data['length'] ?? null) ? trim($data['length']) : 'unknown';
+    $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle and, if requested, the beard, creating a realistic barbershop haircut simulation. Do not beautify, age, gender-swap, reshape the face, add people, text, logos or accessories. Desired style: ' . implode(', ', $styleLabels) . '. Face shape context: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Make the result photorealistic and suitable for showing the client before a haircut.';
+    $payload = [
+        'prompt' => $prompt,
+        'image' => base64_encode($binary),
+        'aspect_ratio' => 'match_input_image',
+        'steps' => 28,
+        'cfg_scale' => 3.5,
+        'seed' => random_int(1, 2147483647),
+    ];
+    $ch = curl_init('https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.1-kontext-dev');
+    if ($ch === false) webError('visagismo_provider_error', 502);
+    curl_setopt_array($ch, [
+        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 120,
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json', 'Authorization: Bearer ' . $apiKey],
+        CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+    ]);
+    $response = curl_exec($ch);
+    $curlError = curl_error($ch);
+    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    unset($binary, $payload, $apiKey);
+    $responseData = is_string($response) ? json_decode($response, true) : null;
+    $finishReason = is_array($responseData) ? (string)($responseData['artifacts'][0]['finishReason'] ?? '') : '';
+    $generated = is_array($responseData) ? (string)($responseData['artifacts'][0]['base64'] ?? '') : '';
+    if ($finishReason === 'CONTENT_FILTERED') webError('visagismo_filtered', 422);
+    if ($httpCode < 200 || $httpCode >= 300 || $generated === '' || $curlError !== '') {
+        webError('visagismo_provider_error', 502);
+    }
+    webJsonResponse(['ok' => true, 'image_base64' => $generated, 'mime_type' => 'image/jpeg', 'style_label' => implode(', ', $styleLabels)]);
+}
+
 function webDelegateToApi(string $action): never
 {
     $context = webAuthenticatedContext(webRequestMethod() !== 'GET');
@@ -838,6 +909,8 @@ function webDispatch(): never
             webHandlePlatformCheckout();
         case 'mail_test':
             webHandleMailTest();
+        case 'visagismo_generate':
+            webHandleVisagismoGenerate();
         default:
             webDelegateToApi($action);
     }

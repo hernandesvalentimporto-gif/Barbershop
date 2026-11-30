@@ -7,7 +7,7 @@ declare(strict_types=1);
  * Authentication bearer tokens are stored only in the PHP session. This file
  * deliberately contains no request dispatch and does not bypass API auth.
  */
-const BARBERSHOP_WEB_MAX_BODY_BYTES = 65536;
+const BARBERSHOP_WEB_MAX_BODY_BYTES = 7340032;
 const BARBERSHOP_WEB_RESET_MINUTES = 15;
 
 function webJsonResponse(array $payload, int $status = 200): never
@@ -72,6 +72,17 @@ function webConfig(): array
             }
         } catch (Throwable) {
             // Keep the public configuration usable when the private mail file is unavailable.
+        }
+    }
+    $nvidiaPath = __DIR__ . '/nvidia.local.php';
+    if (is_file($nvidiaPath)) {
+        try {
+            $nvidiaValue = require $nvidiaPath;
+            if (is_array($nvidiaValue)) {
+                $config['nvidia'] = array_merge(is_array($config['nvidia'] ?? null) ? $config['nvidia'] : [], $nvidiaValue);
+            }
+        } catch (Throwable) {
+            // Keep the application usable when the optional NVIDIA configuration is unavailable.
         }
     }
     return $config;
