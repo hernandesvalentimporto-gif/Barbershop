@@ -839,6 +839,7 @@ function webHandleVisagismoGenerate(): never
         webError('visagismo_curl_unavailable', 503);
     }
     $imageFile = new CURLFile($temporaryPath, 'image/jpeg', 'client-photo.jpg');
+    $openaiHttpCode = 0;
     $postFields = [
         'model' => (string)($openai['model'] ?? 'gpt-image-1.5'),
         'prompt' => $prompt,
@@ -857,6 +858,7 @@ function webHandleVisagismoGenerate(): never
     $response = curl_exec($ch);
     $curlError = curl_error($ch);
     $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $openaiHttpCode = $httpCode;
     curl_close($ch);
     $responseData = is_string($response) ? json_decode($response, true) : null;
     $generated = is_array($responseData) ? (string)($responseData['data'][0]['b64_json'] ?? '') : '';
@@ -903,6 +905,10 @@ function webHandleVisagismoGenerate(): never
     if ($nvidiaHttpCode === 401 || $nvidiaHttpCode === 403) webError('visagismo_nvidia_auth_error', 502);
     if ($nvidiaHttpCode === 429) webError('visagismo_nvidia_rate_error', 429);
     if ($nvidiaHttpCode === 400 || $nvidiaHttpCode === 422) webError('visagismo_nvidia_request_error', 422);
+    if ($openaiHttpCode === 401 || $openaiHttpCode === 403) webError('visagismo_openai_auth_error', 502);
+    if ($openaiHttpCode === 429) webError('visagismo_openai_rate_error', 429);
+    if ($openaiHttpCode === 400 || $openaiHttpCode === 422) webError('visagismo_openai_request_error', 422);
+    if ($openaiHttpCode > 0) webError('visagismo_openai_provider_error', 502);
     if ($nvidiaAttempted) webError('visagismo_nvidia_provider_error', 502);
     webError('visagismo_nvidia_not_configured', 503);
 }
