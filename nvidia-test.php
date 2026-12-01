@@ -77,6 +77,30 @@ function nvidiaTestAuthenticate(): array
     exit;
 }
 
+function nvidiaTestPrepareImage(string $binary): array
+{
+    if (!function_exists('imagecreatefromstring') || !function_exists('imagejpeg')) {
+        return [$binary, 'image/jpeg'];
+    }
+    $source = @imagecreatefromstring($binary);
+    if ($source === false) {
+        return [$binary, 'image/jpeg'];
+    }
+    $width = imagesx($source);
+    $height = imagesy($source);
+    $scale = min(1.0, 1024 / max($width, $height));
+    $targetWidth = max(1, (int)round($width * $scale));
+    $targetHeight = max(1, (int)round($height * $scale));
+    $canvas = imagecreatetruecolor($targetWidth, $targetHeight);
+    imagecopyresampled($canvas, $source, 0, 0, 0, 0, $targetWidth, $targetHeight, $width, $height);
+    ob_start();
+    imagejpeg($canvas, null, 86);
+    $prepared = ob_get_clean();
+    imagedestroy($canvas);
+    imagedestroy($source);
+    return [is_string($prepared) && $prepared !== '' ? $prepared : $binary, 'image/jpeg'];
+}
+
 try {
     $context = nvidiaTestAuthenticate();
     $role = (string)($context['user']['role'] ?? '');
@@ -103,6 +127,7 @@ try {
             if (!is_string($binary) || !str_starts_with($mime, 'image/')) {
                 $message = '<p class="err">Envie uma imagem válida.</p>';
             } else {
+                [$binary, $mime] = nvidiaTestPrepareImage($binary);
                 $prompt = $prompt !== '' ? $prompt : 'Edit this exact reference photo of an adult client. Preserve identity, face, pose, lighting, clothing and background. Change only the haircut to a modern barbershop style. Create a photorealistic result.';
                 // O endpoint oficial Flux 2 Klein recebe a referência como lista
                 // e documenta somente estes campos para edição de imagem.
@@ -111,7 +136,7 @@ try {
                 if ($ch === false || !is_string($payload)) {
                     $message = '<p class="err">Não foi possível preparar a chamada NVIDIA.</p>';
                 } else {
-                    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 90000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 45, CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Accept: application/json', 'Content-Type: application/json', 'Authorization: Bearer ' . $apiKey], CURLOPT_POSTFIELDS => $payload]);
+                    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 90000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 45, CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Accept: application/json', 'Content-Type: application/json', 'Authorization: Bearer ' . $apiKey, 'Expect:'], CURLOPT_POSTFIELDS => $payload]);
                     $response = curl_exec($ch);
                     $curlError = curl_error($ch);
                     $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
