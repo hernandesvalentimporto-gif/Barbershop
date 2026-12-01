@@ -104,7 +104,9 @@ try {
                 $message = '<p class="err">Envie uma imagem válida.</p>';
             } else {
                 $prompt = $prompt !== '' ? $prompt : 'Edit this exact reference photo of an adult client. Preserve identity, face, pose, lighting, clothing and background. Change only the haircut to a modern barbershop style. Create a photorealistic result.';
-                $payload = json_encode(['prompt' => $prompt, 'mode' => 'Image Editing', 'image' => ['data:' . $mime . ';base64,' . base64_encode($binary)], 'width' => 1024, 'height' => 1024, 'cfg_scale' => 0, 'samples' => 1, 'seed' => 0, 'steps' => 4], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                // O endpoint oficial Flux 2 Klein recebe a referência como lista
+                // e documenta somente estes campos para edição de imagem.
+                $payload = json_encode(['prompt' => $prompt, 'image' => ['data:' . $mime . ';base64,' . base64_encode($binary)], 'width' => 1024, 'height' => 1024, 'seed' => 0, 'steps' => 4], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
                 $ch = curl_init('https://ai.api.nvidia.com/v1/genai/' . $model);
                 if ($ch === false || !is_string($payload)) {
                     $message = '<p class="err">Não foi possível preparar a chamada NVIDIA.</p>';
@@ -119,7 +121,16 @@ try {
                     if ($resultImage !== '') {
                         $message = '<p class="ok">NVIDIA respondeu com uma imagem. O fluxo OpenAI não foi alterado.</p>';
                     } else {
-                        $detail = is_array($decoded) && is_array($decoded['error'] ?? null) ? (string)($decoded['error']['message'] ?? $decoded['error']['code'] ?? '') : '';
+                        $detail = '';
+                        if (is_array($decoded)) {
+                            $errorData = $decoded['error'] ?? null;
+                            if (is_array($errorData)) {
+                                $detail = (string)($errorData['message'] ?? $errorData['code'] ?? '');
+                            }
+                            if ($detail === '' && isset($decoded['detail'])) {
+                                $detail = is_string($decoded['detail']) ? $decoded['detail'] : (string)json_encode($decoded['detail'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                            }
+                        }
                         $detail = htmlspecialchars(substr(str_replace(["\r", "\n"], ' ', $detail), 0, 300), ENT_QUOTES, 'UTF-8');
                         $transport = $curlError !== '' ? ': conexão: ' . htmlspecialchars(substr(str_replace(["\r", "\n"], ' ', $curlError), 0, 220), ENT_QUOTES, 'UTF-8') : '';
                         $message = '<p class="err">NVIDIA não gerou imagem. HTTP ' . $httpCode . ($detail !== '' ? ': ' . $detail : '') . $transport . '</p>';
