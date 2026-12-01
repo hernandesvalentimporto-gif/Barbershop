@@ -797,7 +797,6 @@ function webVisagismoOpenAiEdit(string $apiKey, string $model, string $temporary
         'prompt' => $prompt,
         'image' => $imageFile,
         'size' => '1024x1024',
-        'response_format' => 'b64_json',
     ];
     $ch = curl_init('https://api.openai.com/v1/images/edits');
     if ($ch === false) {
@@ -814,6 +813,15 @@ function webVisagismoOpenAiEdit(string $apiKey, string $model, string $temporary
     curl_close($ch);
     $responseData = is_string($response) ? json_decode($response, true) : null;
     $generated = is_array($responseData) ? (string)($responseData['data'][0]['b64_json'] ?? '') : '';
+    if ($generated === '' && is_array($responseData) && is_string($responseData['data'][0]['url'] ?? null)) {
+        $imageCh = curl_init($responseData['data'][0]['url']);
+        if ($imageCh !== false) {
+            curl_setopt_array($imageCh, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 30000, CURLOPT_FOLLOWLOCATION => true]);
+            $imageBinary = curl_exec($imageCh);
+            curl_close($imageCh);
+            if (is_string($imageBinary) && $imageBinary !== '') $generated = base64_encode($imageBinary);
+        }
+    }
     $providerError = is_array($responseData) && is_array($responseData['error'] ?? null)
         ? trim((string)($responseData['error']['message'] ?? $responseData['error']['code'] ?? ''))
         : '';
