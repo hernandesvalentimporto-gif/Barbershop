@@ -141,12 +141,9 @@ try {
             }
         }
         if ($imageReference !== '') {
-                // O endpoint Flux recebe a referência como lista.
+                // O endpoint Flux 2 Klein recebe a referência como lista.
                 $payload = json_encode(['prompt' => $prompt, 'image' => [$imageReference], 'width' => 1024, 'height' => 1024, 'steps' => 4], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-                // O Flux 2 Preview rejeita base64 real com "Expected: example_id".
-                // O Flux 3 Image Klein é o endpoint de catálogo para edição com referência.
-                $requestModel = ($exampleId !== '') ? $model : 'black-forest-labs/flux-3-image-klein';
-                $ch = curl_init('https://ai.api.nvidia.com/v1/genai/' . $requestModel);
+                $ch = curl_init('https://ai.api.nvidia.com/v1/genai/' . $model);
                 if ($ch === false || !is_string($payload)) {
                     $message = '<p class="err">Não foi possível preparar a chamada NVIDIA.</p>';
                 } else {
@@ -178,7 +175,7 @@ try {
         }
     }
 
-    $body = '<h1>Teste isolado da NVIDIA</h1><p>Usuário: ' . htmlspecialchars((string)($context['user']['email'] ?? ''), ENT_QUOTES, 'UTF-8') . '</p><small>Esta página não altera o Visagismo OpenAI nem o APK.</small><p class="info">O exemplo oficial testa o Flux 2 Preview. Uma foto real é enviada ao Flux 3 Image Klein, endpoint oficial da NVIDIA para edição com imagem de referência.</p>' . $message . '<form method="post" id="nvidia-test-form" enctype="multipart/form-data"><input type="hidden" name="action" value="generate"><label for="example_id">Teste recomendado — imagem oficial NVIDIA (Flux 2)</label><select id="example_id" name="example_id"><option value="">Escolher depois</option><option value="0">Exemplo 0 — sapo</option><option value="1">Exemplo 1 — quarto</option><option value="2">Exemplo 2 — perfume</option></select><label for="image">Foto real — Flux 3 Image Klein</label><input id="image" name="image" type="file" accept="image/jpeg,image/png"><label for="prompt">Estilo/prompt</label><textarea id="prompt" name="prompt" rows="4">Edit this exact reference photo of an adult client. Preserve identity, face, pose, lighting, clothing and background. Change only the haircut to a modern barbershop style. Create a photorealistic result.</textarea><button type="submit">Testar NVIDIA</button><p id="nvidia-submit-status" aria-live="polite"></p></form>' . ($resultImage !== '' ? '<h2>Resultado NVIDIA</h2><img src="data:image/jpeg;base64,' . htmlspecialchars($resultImage, ENT_QUOTES, 'UTF-8') . '" alt="Resultado do teste NVIDIA">' : '');
+    $body = '<h1>Teste isolado da NVIDIA</h1><p>Usuário: ' . htmlspecialchars((string)($context['user']['email'] ?? ''), ENT_QUOTES, 'UTF-8') . '</p><small>Esta página não altera o Visagismo OpenAI nem o APK.</small><p class="info">Primeiro teste a chave com uma imagem oficial de exemplo. A API Preview da NVIDIA não aceita foto real enviada pelo cliente; isso exige um endpoint NVIDIA de produção.</p>' . $message . '<form method="post" id="nvidia-test-form" enctype="multipart/form-data"><input type="hidden" name="action" value="generate"><label for="example_id">Teste recomendado — imagem oficial NVIDIA</label><select id="example_id" name="example_id"><option value="">Escolher depois</option><option value="0">Exemplo 0 — sapo</option><option value="1">Exemplo 1 — quarto</option><option value="2">Exemplo 2 — perfume</option></select><label for="image">Foto real (somente endpoint NVIDIA de produção)</label><input id="image" name="image" type="file" accept="image/jpeg,image/png"><label for="prompt">Estilo/prompt</label><textarea id="prompt" name="prompt" rows="4">Make the reference image visibly different while preserving the main subject.</textarea><button type="submit">Testar NVIDIA</button><p id="nvidia-submit-status" aria-live="polite"></p></form>' . ($resultImage !== '' ? '<h2>Resultado NVIDIA</h2><img src="data:image/jpeg;base64,' . htmlspecialchars($resultImage, ENT_QUOTES, 'UTF-8') . '" alt="Resultado do teste NVIDIA">' : '');
     nvidiaTestHtml('Teste NVIDIA', $body);
 } catch (Throwable $error) {
     nvidiaTestHtml('Teste NVIDIA', '<h1>Teste NVIDIA</h1><p class="err">Não foi possível abrir o teste. Tente entrar novamente.</p>');
