@@ -1791,7 +1791,7 @@ function handleSync(PDO $pdo, string $prefix, array $user): never
 function apiVisagismoNvidiaEdit(string $apiKey, string $model, string $temporaryPath, string $prompt): array
 {
     $imageFile = new CURLFile($temporaryPath, 'image/jpeg', 'client-photo.jpg');
-    $postFields = ['model' => $model, 'prompt' => $prompt, 'image' => $imageFile, 'size' => '1024x1024'];
+    $postFields = ['model' => $model, 'prompt' => $prompt, 'image' => $imageFile, 'size' => '1024x1024', 'quality' => 'medium', 'output_format' => 'jpeg'];
     $ch = curl_init('https://api.openai.com/v1/images/edits');
     if ($ch === false) return ['http_code' => 0, 'generated' => '', 'curl_error' => 'curl_init'];
     curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 75000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 60, CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $apiKey], CURLOPT_POSTFIELDS => $postFields]);
@@ -1853,7 +1853,7 @@ function handleVisagismoGenerate(array $config, array $user): never
     if ($temporaryPath === false || file_put_contents($temporaryPath, $binary) !== strlen($binary)) { if (is_string($temporaryPath)) @unlink($temporaryPath); apiError('visagismo_provider_error', 502); }
     register_shutdown_function(static function () use ($temporaryPath): void { @unlink($temporaryPath); });
     if (!function_exists('curl_init') || !class_exists('CURLFile')) apiError('visagismo_curl_unavailable', 503);
-    $images = []; $httpCode = 0; $providerError = ''; $model = (string)($openai['model'] ?? 'dall-e-2');
+    $images = []; $httpCode = 0; $providerError = ''; $model = (string)($openai['model'] ?? 'gpt-image-2.5-sunburst');
     foreach ($styleLabels as $index => $styleLabel) {
         $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle and, if requested, the beard. Do not add text, logos, people or accessories. Apply only this requested style: ' . $styleLabel . '. Face shape: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Create a photorealistic barbershop simulation.';
         $edit = apiVisagismoNvidiaEdit($apiKey, $model, $temporaryPath, $prompt); $httpCode = (int)$edit['http_code']; $providerError = (string)($edit['provider_error'] ?? '');

@@ -797,6 +797,8 @@ function webVisagismoOpenAiEdit(string $apiKey, string $model, string $temporary
         'prompt' => $prompt,
         'image' => $imageFile,
         'size' => '1024x1024',
+        'quality' => 'medium',
+        'output_format' => 'jpeg',
     ];
     $ch = curl_init('https://api.openai.com/v1/images/edits');
     if ($ch === false) {
@@ -891,7 +893,7 @@ function webHandleVisagismoGenerate(): never
     if (!function_exists('curl_init') || !class_exists('CURLFile')) {
         webError('visagismo_curl_unavailable', 503);
     }
-    $model = (string)($openai['model'] ?? 'dall-e-2');
+    $model = (string)($openai['model'] ?? 'gpt-image-2.5-sunburst');
     $images = [];
     $openaiHttpCode = 0;
     $providerError = '';
