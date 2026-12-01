@@ -431,6 +431,13 @@ function apiRequestConfig(): array
             // Optional provider configuration remains unavailable without exposing details.
         }
     }
+    $openaiPath = __DIR__ . '/openai.local.php';
+    if (is_file($openaiPath)) {
+        try {
+            $openaiValue = require $openaiPath;
+            if (is_array($openaiValue)) $config['openai'] = array_merge(is_array($config['openai'] ?? null) ? $config['openai'] : [], $openaiValue);
+        } catch (Throwable) {}
+    }
     return is_array($config) ? $config : [];
 }
 
@@ -1783,23 +1790,14 @@ function handleSync(PDO $pdo, string $prefix, array $user): never
 /** @return array{http_code:int, generated:string, curl_error:string} */
 function apiVisagismoNvidiaEdit(string $apiKey, string $model, string $temporaryPath, string $prompt): array
 {
-    $binary = file_get_contents($temporaryPath);
-    if (!is_string($binary) || $binary === '') return ['http_code' => 0, 'generated' => '', 'curl_error' => 'image_read'];
-    $payload = json_encode([
-        'prompt' => $prompt,
-        'mode' => 'Image Editing',
-        'image' => ['data:image/jpeg;base64,' . base64_encode($binary)],
-        'width' => 1024, 'height' => 1024, 'cfg_scale' => 0,
-        'samples' => 1, 'seed' => 0, 'steps' => 4,
-    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    if (!is_string($payload)) return ['http_code' => 0, 'generated' => '', 'curl_error' => 'json_encode'];
-    $ch = curl_init('https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b');
+    $imageFile = new CURLFile($temporaryPath, 'image/jpeg', 'client-photo.jpg');
+    $postFields = ['model' => $model, 'prompt' => $prompt, 'image' => $imageFile, 'size' => '1024x1024', 'quality' => 'medium', 'output_format' => 'jpeg'];
+    $ch = curl_init('https://api.openai.com/v1/images/edits');
     if ($ch === false) return ['http_code' => 0, 'generated' => '', 'curl_error' => 'curl_init'];
-    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 120000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 100, CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Accept: application/json', 'Content-Type: application/json', 'Authorization: Bearer ' . $apiKey], CURLOPT_POSTFIELDS => $payload]);
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 75000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 60, CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $apiKey], CURLOPT_POSTFIELDS => $postFields]);
     $response = curl_exec($ch); $curlError = curl_error($ch); $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
     $responseData = is_string($response) ? json_decode($response, true) : null;
-    $generated = is_array($responseData) ? (string)($responseData['artifacts'][0]['base64'] ?? '') : '';
-    return ['http_code' => $httpCode, 'generated' => $generated, 'curl_error' => $curlError];
+    return ['http_code' => $httpCode, 'generated' => is_array($responseData) ? (string)($responseData['data'][0]['b64_json'] ?? '') : '', 'curl_error' => $curlError];
 }
 function handleVisagismoGenerate(array $config, array $user): never
 {
@@ -1811,9 +1809,9 @@ function handleVisagismoGenerate(array $config, array $user): never
     if (preg_match('#^data:image/jpeg;base64,([A-Za-z0-9+/=]+)$#', $image, $matches) !== 1) apiError('visagismo_invalid_image', 422);
     $binary = base64_decode($matches[1], true);
     if (!is_string($binary) || strlen($binary) < 1000 || strlen($binary) > 5242880 || substr($binary, 0, 3) !== "\xFF\xD8\xFF") apiError('visagismo_invalid_image', 422);
-    $nvidia = $config['nvidia'] ?? [];
-    $apiKey = trim((string)($nvidia['api_key'] ?? ''));
-    if ($apiKey === '' || str_contains($apiKey, 'PREENCHA_')) apiError('visagismo_nvidia_not_configured', 503);
+    $openai = $config['openai'] ?? [];
+    $apiKey = trim((string)($openai['api_key'] ?? ''));
+    if ($apiKey === '' || str_contains($apiKey, 'PREENCHA_')) apiError('visagismo_openai_not_configured', 503);
     $styleMap = ['classic' => 'clássico e discreto', 'modern' => 'moderno e marcante', 'low-maintenance' => 'fácil de manter', 'fade' => 'degradê', 'beard' => 'valorizar a barba'];
     $styles = is_array($data['styles'] ?? null) ? array_values(array_filter(array_map('strval', $data['styles']))) : [];
     $styleLabels = array_values(array_filter(array_map(static fn(string $item): string => $styleMap[$item] ?? '', $styles)));
@@ -1825,7 +1823,7 @@ function handleVisagismoGenerate(array $config, array $user): never
     if ($temporaryPath === false || file_put_contents($temporaryPath, $binary) !== strlen($binary)) { if (is_string($temporaryPath)) @unlink($temporaryPath); apiError('visagismo_provider_error', 502); }
     register_shutdown_function(static function () use ($temporaryPath): void { @unlink($temporaryPath); });
     if (!function_exists('curl_init') || !class_exists('CURLFile')) apiError('visagismo_curl_unavailable', 503);
-    $images = []; $httpCode = 0; $model = (string)($nvidia['model'] ?? 'flux.2-klein-4b');
+    $images = []; $httpCode = 0; $model = (string)($openai['model'] ?? 'gpt-image-1.5');
     foreach ($styleLabels as $index => $styleLabel) {
         $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle and, if requested, the beard. Do not add text, logos, people or accessories. Apply only this requested style: ' . $styleLabel . '. Face shape: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Create a photorealistic barbershop simulation.';
         $edit = apiVisagismoNvidiaEdit($apiKey, $model, $temporaryPath, $prompt); $httpCode = (int)$edit['http_code'];
@@ -1833,11 +1831,11 @@ function handleVisagismoGenerate(array $config, array $user): never
         break;
     }
     unset($binary, $apiKey);
-    if (count($images) === count($styleLabels)) jsonResponse(['ok' => true, 'images' => $images, 'image_base64' => $images[0]['image_base64'], 'mime_type' => 'image/jpeg', 'provider' => 'nvidia']);
-    if ($httpCode === 401 || $httpCode === 403) apiError('visagismo_nvidia_auth_error', 502);
-    if ($httpCode === 429) apiError('visagismo_nvidia_rate_error', 429);
-    if ($httpCode === 400 || $httpCode === 422) apiError('visagismo_nvidia_request_error', 422);
-    apiError($httpCode > 0 ? 'visagismo_nvidia_provider_error' : 'visagismo_provider_error', 502);
+    if (count($images) === count($styleLabels)) jsonResponse(['ok' => true, 'images' => $images, 'image_base64' => $images[0]['image_base64'], 'mime_type' => 'image/jpeg', 'provider' => 'openai']);
+    if ($httpCode === 401 || $httpCode === 403) apiError('visagismo_openai_auth_error', 502);
+    if ($httpCode === 429) apiError('visagismo_openai_rate_error', 429);
+    if ($httpCode === 400 || $httpCode === 422) apiError('visagismo_openai_request_error', 422);
+    apiError($httpCode > 0 ? 'visagismo_openai_provider_error' : 'visagismo_provider_error', 502);
 }
 
 function runApi(): never
