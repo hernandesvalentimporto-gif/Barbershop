@@ -1436,7 +1436,23 @@
         const style = selectInput('visagismo-style', {});
         style.multiple = true;
         style.size = 5;
-        addSelectOptions(style, [{ id: 'classic', name: 'Clássico e discreto' }, { id: 'modern', name: 'Moderno e marcante' }, { id: 'low-maintenance', name: 'Fácil de manter' }, { id: 'fade', name: 'Degradê' }, { id: 'beard', name: 'Valorizar a barba' }], null);
+        addSelectOptions(style, [
+            { id: 'classic', name: 'Clássico e discreto' }, { id: 'modern', name: 'Moderno e marcante' },
+            { id: 'low-maintenance', name: 'Fácil de manter' }, { id: 'fade', name: 'Degradê' },
+            { id: 'buzz', name: 'Máquina bem curto' }, { id: 'crew', name: 'Crew cut' },
+            { id: 'crop', name: 'Crop francês texturizado' }, { id: 'pompadour', name: 'Pompadour' },
+            { id: 'slick-back', name: 'Slick back' }, { id: 'side-part', name: 'Risca lateral' },
+            { id: 'quiff', name: 'Quiff texturizado' }, { id: 'fringe', name: 'Franja texturizada' },
+            { id: 'undercut', name: 'Undercut' }, { id: 'curly-top', name: 'Topo cacheado' },
+            { id: 'long-layers', name: 'Camadas médias ou longas' }, { id: 'mohawk', name: 'Moicano discreto' },
+            { id: 'burst-fade', name: 'Burst fade' }, { id: 'beard', name: 'Valorizar a barba' },
+            { id: 'beard-short', name: 'Barba curta alinhada' }, { id: 'beard-boxed', name: 'Barba boxed' },
+            { id: 'beard-full', name: 'Barba cheia natural' }, { id: 'beard-stubble', name: 'Barba por fazer' },
+            { id: 'beard-goatee', name: 'Cavanhaque' }, { id: 'beard-chin', name: 'Barba no queixo' },
+            { id: 'moustache', name: 'Bigode natural' }, { id: 'moustache-handlebar', name: 'Bigode handlebar' },
+            { id: 'beard-van-dyke', name: 'Barba Van Dyke' }, { id: 'eyebrows-natural', name: 'Sobrancelha natural' },
+            { id: 'eyebrows-defined', name: 'Sobrancelha definida' }, { id: 'eyebrows-soft-arch', name: 'Sobrancelha com arco suave' }
+        ], null);
         const result = el('div', { className: 'visagismo-results', hidden: true });
         const message = el('p', { className: 'form-message', 'aria-live': 'polite' });
         const analyze = button('Gerar Antes e Depois', 'button', async () => {

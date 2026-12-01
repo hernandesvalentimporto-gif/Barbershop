@@ -848,7 +848,20 @@ function webHandleVisagismoGenerate(): never
     }
     $styleMap = [
         'classic' => 'clássico e discreto', 'modern' => 'moderno e marcante',
-        'low-maintenance' => 'fácil de manter', 'fade' => 'degradê', 'beard' => 'valorizar a barba'
+        'low-maintenance' => 'fácil de manter', 'fade' => 'degradê',
+        'buzz' => 'corte máquina bem curto', 'crew' => 'crew cut com topo curto',
+        'crop' => 'texturizado crop francês', 'pompadour' => 'pompadour com volume',
+        'slick-back' => 'slick back penteado para trás', 'side-part' => 'risca lateral clássica',
+        'quiff' => 'quiff texturizado', 'fringe' => 'franja texturizada',
+        'undercut' => 'undercut com contraste', 'curly-top' => 'topo cacheado com laterais definidas',
+        'long-layers' => 'cabelo médio ou longo em camadas', 'mohawk' => 'moicano discreto',
+        'burst-fade' => 'burst fade', 'beard' => 'valorizar a barba',
+        'beard-short' => 'barba curta alinhada', 'beard-boxed' => 'barba boxed bem desenhada',
+        'beard-full' => 'barba cheia natural', 'beard-stubble' => 'barba por fazer de três dias',
+        'beard-goatee' => 'cavanhaque definido', 'beard-chin' => 'barba no queixo',
+        'moustache' => 'bigode natural', 'moustache-handlebar' => 'bigode handlebar com pontas discretas',
+        'beard-van-dyke' => 'barba Van Dyke', 'eyebrows-natural' => 'sobrancelha natural',
+        'eyebrows-defined' => 'sobrancelha definida', 'eyebrows-soft-arch' => 'sobrancelha com arco suave'
     ];
     $styles = is_array($data['styles'] ?? null) ? array_values(array_filter(array_map('strval', $data['styles']))) : [];
     $styleLabels = array_values(array_filter(array_map(static fn(string $item): string => $styleMap[$item] ?? '', $styles)));
