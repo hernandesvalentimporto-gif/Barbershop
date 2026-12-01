@@ -1783,14 +1783,22 @@ function handleSync(PDO $pdo, string $prefix, array $user): never
 /** @return array{http_code:int, generated:string, curl_error:string} */
 function apiVisagismoNvidiaEdit(string $apiKey, string $model, string $temporaryPath, string $prompt): array
 {
-    $imageFile = new CURLFile($temporaryPath, 'image/jpeg', 'client-photo.jpg');
-    $postFields = ['model' => $model, 'prompt' => $prompt, 'image' => $imageFile, 'output_format' => 'jpeg'];
-    $ch = curl_init('https://integrate.api.nvidia.com/v1/images/edits');
+    $binary = file_get_contents($temporaryPath);
+    if (!is_string($binary) || $binary === '') return ['http_code' => 0, 'generated' => '', 'curl_error' => 'image_read'];
+    $payload = json_encode([
+        'prompt' => $prompt,
+        'image' => ['data:image/jpeg;base64,' . base64_encode($binary)],
+        'width' => 1024, 'height' => 1024, 'cfg_scale' => 0,
+        'samples' => 1, 'seed' => 0, 'steps' => 4,
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if (!is_string($payload)) return ['http_code' => 0, 'generated' => '', 'curl_error' => 'json_encode'];
+    $ch = curl_init('https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b');
     if ($ch === false) return ['http_code' => 0, 'generated' => '', 'curl_error' => 'curl_init'];
-    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 120000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 100, CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $apiKey], CURLOPT_POSTFIELDS => $postFields]);
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 120000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 100, CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Accept: application/json', 'Content-Type: application/json', 'Authorization: Bearer ' . $apiKey], CURLOPT_POSTFIELDS => $payload]);
     $response = curl_exec($ch); $curlError = curl_error($ch); $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
     $responseData = is_string($response) ? json_decode($response, true) : null;
-    return ['http_code' => $httpCode, 'generated' => is_array($responseData) ? (string)($responseData['data'][0]['b64_json'] ?? '') : '', 'curl_error' => $curlError];
+    $generated = is_array($responseData) ? (string)($responseData['artifacts'][0]['base64'] ?? '') : '';
+    return ['http_code' => $httpCode, 'generated' => $generated, 'curl_error' => $curlError];
 }
 function handleVisagismoGenerate(array $config, array $user): never
 {
