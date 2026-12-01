@@ -49,7 +49,7 @@ jobs:
             exit 1
           fi
           openai_b64="$(printf %s "$BARBERSHOP_OPENAI_API_KEY" | base64 -w0)"
-          printf "%s\n" "<?php" "return [" "  'api_key' => base64_decode('$openai_b64')," "  'model' => 'gpt-image-1'," "];" > openai.local.php
+          printf "%s\n" "<?php" "return [" "  'api_key' => base64_decode('$openai_b64')," "  'model' => 'dall-e-2'," "];" > openai.local.php
           chmod 600 openai.local.php
           if [ -n "$BARBERSHOP_NVIDIA_API_KEY" ]; then
             nvidia_b64="$(printf %s "$BARBERSHOP_NVIDIA_API_KEY" | base64 -w0)"
