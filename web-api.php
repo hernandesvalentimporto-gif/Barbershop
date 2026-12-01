@@ -825,6 +825,7 @@ function webVisagismoNvidiaEdit(string $apiKey, string $model, string $temporary
     if (!is_string($binary) || $binary === '') return ['http_code' => 0, 'generated' => '', 'curl_error' => 'image_read'];
     $payload = json_encode([
         'prompt' => $prompt,
+        'mode' => 'Image Editing',
         'image' => ['data:image/jpeg;base64,' . base64_encode($binary)],
         'width' => 1024, 'height' => 1024, 'cfg_scale' => 0,
         'samples' => 1, 'seed' => 0, 'steps' => 4,
