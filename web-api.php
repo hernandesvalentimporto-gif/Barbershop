@@ -818,6 +818,19 @@ function webVisagismoOpenAiEdit(string $apiKey, string $model, string $temporary
     return ['http_code' => $httpCode, 'generated' => $generated, 'curl_error' => $curlError];
 }
 
+/** @return array{http_code:int, generated:string, curl_error:string} */
+function webVisagismoNvidiaEdit(string $apiKey, string $model, string $temporaryPath, string $prompt): array
+{
+    $imageFile = new CURLFile($temporaryPath, 'image/jpeg', 'client-photo.jpg');
+    $postFields = ['model' => $model, 'prompt' => $prompt, 'image' => $imageFile, 'output_format' => 'jpeg'];
+    $ch = curl_init('https://integrate.api.nvidia.com/v1/images/edits');
+    if ($ch === false) return ['http_code' => 0, 'generated' => '', 'curl_error' => 'curl_init'];
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 120000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 100, CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $apiKey], CURLOPT_POSTFIELDS => $postFields]);
+    $response = curl_exec($ch); $curlError = curl_error($ch); $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $responseData = is_string($response) ? json_decode($response, true) : null;
+    return ['http_code' => $httpCode, 'generated' => is_array($responseData) ? (string)($responseData['data'][0]['b64_json'] ?? '') : '', 'curl_error' => $curlError];
+}
+
 function webHandleVisagismoGenerate(): never
 {
     webRequireMethod('POST');
@@ -841,10 +854,10 @@ function webHandleVisagismoGenerate(): never
     if (!webRateLimitAllowed('visagismo-v2', [(string)$context['user']['id'], webClientIdentifier()], 8, 600)) {
         webError('visagismo_rate_limited', 429);
     }
-    $openai = webConfig()['openai'] ?? [];
-    $apiKey = trim((string)($openai['api_key'] ?? ''));
+    $nvidia = webConfig()['nvidia'] ?? [];
+    $apiKey = trim((string)($nvidia['api_key'] ?? ''));
     if ($apiKey === '' || str_contains($apiKey, 'PREENCHA_')) {
-        webError('visagismo_openai_not_configured', 503);
+        webError('visagismo_nvidia_not_configured', 503);
     }
     $styleMap = [
         'classic' => 'clássico e discreto', 'modern' => 'moderno e marcante',
@@ -878,12 +891,12 @@ function webHandleVisagismoGenerate(): never
     if (!function_exists('curl_init') || !class_exists('CURLFile')) {
         webError('visagismo_curl_unavailable', 503);
     }
-    $model = (string)($openai['model'] ?? 'gpt-image-1.5');
+    $model = (string)($nvidia['model'] ?? 'flux.2-klein-4b');
     $images = [];
-    $openaiHttpCode = 0;
+    $nvidiaHttpCode = 0;
     foreach ($styleLabels as $styleIndex => $styleLabel) {
         $prompt = 'Edit this exact reference photo of a real adult client for a professional barbershop consultation. IDENTITY LOCK: the uploaded photo is the authoritative identity reference; render the exact same person, not a lookalike, model or reinterpretation. Preserve every facial landmark and characteristic exactly: eye shape, eye size and spacing, eyebrows, nose bridge, nose tip and width, lips, philtrum, cheeks, cheekbones, jawline, chin, ears, skin tone and texture, freckles, moles, scars, wrinkles, facial-hair growth pattern, natural asymmetry, age, expression, gaze, head pose and proportions. Do not beautify, stylize, average, masculinize, feminize, rejuvenate or reshape the face. Pixels outside the requested hair or facial-hair area must remain visually unchanged. Apply only this requested haircut or facial-hair style: ' . $styleLabel . '. If the request is primarily a beard or moustache style, preserve the entire haircut and change only the facial hair; do not alter the eyes, nose, cheeks, lips, jaw, skin or expression. If the request is primarily a haircut, preserve the entire beard and face and change only the hair on the head; do not alter anything below the hairline. Keep the original hairline, head proportions, camera angle, lighting, clothing and background exactly. Rebuild only the requested hair or facial hair with individually readable strands, realistic density, natural direction, believable volume, subtle flyaway hairs, slight asymmetry, natural roots, realistic shadowing and a matte-to-natural shine consistent with the original light. Match the original hair texture rather than making it uniformly smooth. Do not create a wig, helmet, painted hair, plastic shine, blurred hair, artificial hairline, beauty retouch, face reshaping, skin smoothing, age change, gender change, extra people, text, logos or accessories. The result must look like the same unedited photograph immediately after a real haircut or beard trim, with natural imperfections preserved. Face shape context: ' . $face . '. Hair texture context: ' . $texture . '. Current length context: ' . $length . '. Apply only the requested style and leave every other visible characteristic unchanged.';
-        $edit = webVisagismoOpenAiEdit($apiKey, $model, $temporaryPath, $prompt);
+        $edit = webVisagismoNvidiaEdit($apiKey, $model, $temporaryPath, $prompt);
         $openaiHttpCode = (int)$edit['http_code'];
         if ($openaiHttpCode >= 200 && $openaiHttpCode < 300 && $edit['generated'] !== '' && $edit['curl_error'] === '') {
             $images[] = [
@@ -905,14 +918,14 @@ function webHandleVisagismoGenerate(): never
             'image_base64' => $first['image_base64'],
             'mime_type' => 'image/jpeg',
             'style_label' => implode(', ', $styleLabels),
-            'provider' => 'openai',
+            'provider' => 'nvidia',
         ]);
     }
     unset($binary, $apiKey);
-    if ($openaiHttpCode === 401 || $openaiHttpCode === 403) webError('visagismo_openai_auth_error', 502);
-    if ($openaiHttpCode === 429) webError('visagismo_openai_rate_error', 429);
-    if ($openaiHttpCode === 400 || $openaiHttpCode === 422) webError('visagismo_openai_request_error', 422);
-    if ($openaiHttpCode > 0) webError('visagismo_openai_provider_error', 502);
+    if ($openaiHttpCode === 401 || $openaiHttpCode === 403) webError('visagismo_nvidia_auth_error', 502);
+    if ($openaiHttpCode === 429) webError('visagismo_nvidia_rate_error', 429);
+    if ($openaiHttpCode === 400 || $openaiHttpCode === 422) webError('visagismo_nvidia_request_error', 422);
+    if ($openaiHttpCode > 0) webError('visagismo_nvidia_provider_error', 502);
     webError('visagismo_provider_error', 502);
 }
 

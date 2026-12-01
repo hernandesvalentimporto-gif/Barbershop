@@ -11,7 +11,7 @@ declare(strict_types=1);
 date_default_timezone_set('America/Sao_Paulo');
 
 const BARBERSHOP_API_TIMEZONE = 'America/Sao_Paulo';
-const BARBERSHOP_API_MAX_BODY_BYTES = 65536;
+const BARBERSHOP_API_MAX_BODY_BYTES = 8388608;
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -421,6 +421,15 @@ function apiRequestConfig(): array
         $config = require $path;
     } catch (Throwable) {
         return [];
+    }
+    $nvidiaPath = __DIR__ . '/nvidia.local.php';
+    if (is_file($nvidiaPath)) {
+        try {
+            $nvidiaValue = require $nvidiaPath;
+            if (is_array($nvidiaValue)) $config['nvidia'] = array_merge(is_array($config['nvidia'] ?? null) ? $config['nvidia'] : [], $nvidiaValue);
+        } catch (Throwable) {
+            // Optional provider configuration remains unavailable without exposing details.
+        }
     }
     return is_array($config) ? $config : [];
 }
@@ -1771,6 +1780,57 @@ function handleSync(PDO $pdo, string $prefix, array $user): never
     jsonResponse(['ok' => true, 'accepted' => $accepted, 'queued' => count($accepted)]);
 }
 
+/** @return array{http_code:int, generated:string, curl_error:string} */
+function apiVisagismoNvidiaEdit(string $apiKey, string $model, string $temporaryPath, string $prompt): array
+{
+    $imageFile = new CURLFile($temporaryPath, 'image/jpeg', 'client-photo.jpg');
+    $postFields = ['model' => $model, 'prompt' => $prompt, 'image' => $imageFile, 'output_format' => 'jpeg'];
+    $ch = curl_init('https://integrate.api.nvidia.com/v1/images/edits');
+    if ($ch === false) return ['http_code' => 0, 'generated' => '', 'curl_error' => 'curl_init'];
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 120000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 100, CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $apiKey], CURLOPT_POSTFIELDS => $postFields]);
+    $response = curl_exec($ch); $curlError = curl_error($ch); $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $responseData = is_string($response) ? json_decode($response, true) : null;
+    return ['http_code' => $httpCode, 'generated' => is_array($responseData) ? (string)($responseData['data'][0]['b64_json'] ?? '') : '', 'curl_error' => $curlError];
+}
+function handleVisagismoGenerate(array $config, array $user): never
+{
+    apiRequireMethod('POST');
+    if (!in_array((string)($user['role'] ?? ''), ['admin', 'barber'], true)) apiError('forbidden', 403);
+    $data = apiReadBody();
+    if (($data['consent'] ?? false) !== true) apiError('visagismo_consent_required', 422);
+    $image = is_string($data['image'] ?? null) ? trim($data['image']) : '';
+    if (preg_match('#^data:image/jpeg;base64,([A-Za-z0-9+/=]+)$#', $image, $matches) !== 1) apiError('visagismo_invalid_image', 422);
+    $binary = base64_decode($matches[1], true);
+    if (!is_string($binary) || strlen($binary) < 1000 || strlen($binary) > 5242880 || substr($binary, 0, 3) !== "\xFF\xD8\xFF") apiError('visagismo_invalid_image', 422);
+    $nvidia = $config['nvidia'] ?? [];
+    $apiKey = trim((string)($nvidia['api_key'] ?? ''));
+    if ($apiKey === '' || str_contains($apiKey, 'PREENCHA_')) apiError('visagismo_nvidia_not_configured', 503);
+    $styleMap = ['classic' => 'clássico e discreto', 'modern' => 'moderno e marcante', 'low-maintenance' => 'fácil de manter', 'fade' => 'degradê', 'beard' => 'valorizar a barba'];
+    $styles = is_array($data['styles'] ?? null) ? array_values(array_filter(array_map('strval', $data['styles']))) : [];
+    $styleLabels = array_values(array_filter(array_map(static fn(string $item): string => $styleMap[$item] ?? '', $styles)));
+    if (!$styleLabels || count($styleLabels) > 5) apiError('visagismo_invalid_style', 422);
+    $face = is_string($data['face_shape'] ?? null) ? trim($data['face_shape']) : 'não informado';
+    $texture = is_string($data['texture'] ?? null) ? trim($data['texture']) : 'não informado';
+    $length = is_string($data['length'] ?? null) ? trim($data['length']) : 'não informado';
+    $temporaryPath = tempnam(sys_get_temp_dir(), 'barbershop-visagismo-');
+    if ($temporaryPath === false || file_put_contents($temporaryPath, $binary) !== strlen($binary)) { if (is_string($temporaryPath)) @unlink($temporaryPath); apiError('visagismo_provider_error', 502); }
+    register_shutdown_function(static function () use ($temporaryPath): void { @unlink($temporaryPath); });
+    if (!function_exists('curl_init') || !class_exists('CURLFile')) apiError('visagismo_curl_unavailable', 503);
+    $images = []; $httpCode = 0; $model = (string)($nvidia['model'] ?? 'flux.2-klein-4b');
+    foreach ($styleLabels as $index => $styleLabel) {
+        $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle and, if requested, the beard. Do not add text, logos, people or accessories. Apply only this requested style: ' . $styleLabel . '. Face shape: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Create a photorealistic barbershop simulation.';
+        $edit = apiVisagismoNvidiaEdit($apiKey, $model, $temporaryPath, $prompt); $httpCode = (int)$edit['http_code'];
+        if ($httpCode >= 200 && $httpCode < 300 && $edit['generated'] !== '' && $edit['curl_error'] === '') { $images[] = ['style' => $styles[$index] ?? null, 'style_label' => $styleLabel, 'image_base64' => $edit['generated'], 'mime_type' => 'image/jpeg']; continue; }
+        break;
+    }
+    unset($binary, $apiKey);
+    if (count($images) === count($styleLabels)) jsonResponse(['ok' => true, 'images' => $images, 'image_base64' => $images[0]['image_base64'], 'mime_type' => 'image/jpeg', 'provider' => 'nvidia']);
+    if ($httpCode === 401 || $httpCode === 403) apiError('visagismo_nvidia_auth_error', 502);
+    if ($httpCode === 429) apiError('visagismo_nvidia_rate_error', 429);
+    if ($httpCode === 400 || $httpCode === 422) apiError('visagismo_nvidia_request_error', 422);
+    apiError($httpCode > 0 ? 'visagismo_nvidia_provider_error' : 'visagismo_provider_error', 502);
+}
+
 function runApi(): never
 {
     $pdo = null;
@@ -1830,6 +1890,9 @@ function runApi(): never
         if ($action === 'me') {
             apiRequireMethod('GET');
             jsonResponse(['ok' => true, 'user' => $user]);
+        }
+        if ($action === 'visagismo_generate') {
+            handleVisagismoGenerate($config, $user);
         }
         if ($action === 'master_dashboard') {
             handleMasterDashboard($pdo, $prefix, $user);
