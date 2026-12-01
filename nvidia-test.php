@@ -101,6 +101,33 @@ function nvidiaTestPrepareImage(string $binary): array
     return [is_string($prepared) && $prepared !== '' ? $prepared : $binary, 'image/jpeg'];
 }
 
+/** @return array{http_code:int, generated:string, error:string} */
+function nvidiaTestOpenAiEdit(string $apiKey, string $model, string $binary, string $prompt): array
+{
+    $temporaryPath = tempnam(sys_get_temp_dir(), 'barbershop-test-');
+    if ($temporaryPath === false || file_put_contents($temporaryPath, $binary) !== strlen($binary)) {
+        if (is_string($temporaryPath)) @unlink($temporaryPath);
+        return ['http_code' => 0, 'generated' => '', 'error' => 'Não foi possível preparar a foto para o provedor alternativo.'];
+    }
+    $file = new CURLFile($temporaryPath, 'image/jpeg', 'client-photo.jpg');
+    $postFields = ['model' => $model, 'prompt' => $prompt, 'image' => $file, 'size' => '1024x1024', 'quality' => 'medium', 'output_format' => 'jpeg'];
+    $ch = curl_init('https://api.openai.com/v1/images/edits');
+    if ($ch === false) {
+        @unlink($temporaryPath);
+        return ['http_code' => 0, 'generated' => '', 'error' => 'curl_init'];
+    }
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 90000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 60, CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $apiKey], CURLOPT_POSTFIELDS => $postFields]);
+    $response = curl_exec($ch);
+    $curlError = curl_error($ch);
+    $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    @unlink($temporaryPath);
+    $decoded = is_string($response) ? json_decode($response, true) : null;
+    $generated = is_array($decoded) ? (string)($decoded['data'][0]['b64_json'] ?? '') : '';
+    $error = is_array($decoded) && is_array($decoded['error'] ?? null) ? (string)($decoded['error']['message'] ?? $decoded['error']['code'] ?? '') : $curlError;
+    return ['http_code' => $httpCode, 'generated' => $generated, 'error' => substr(str_replace(["\r", "\n"], ' ', $error), 0, 300)];
+}
+
 try {
     $context = nvidiaTestAuthenticate();
     $role = (string)($context['user']['role'] ?? '');
@@ -167,9 +194,26 @@ try {
                                 $detail = is_string($decoded['detail']) ? $decoded['detail'] : (string)json_encode($decoded['detail'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
                             }
                         }
+                        if ($exampleId === '' && $httpCode === 422 && str_contains(strtolower($detail), 'example_id')) {
+                            $openaiConfigPath = __DIR__ . '/openai.local.php';
+                            $openai = is_file($openaiConfigPath) ? require $openaiConfigPath : [];
+                            $openaiKey = is_array($openai) ? trim((string)($openai['api_key'] ?? '')) : '';
+                            $openaiModel = is_array($openai) ? trim((string)($openai['model'] ?? 'gpt-image-2.5-sunburst')) : 'gpt-image-2.5-sunburst';
+                            if ($openaiKey !== '' && is_string($binary ?? null) && $binary !== '') {
+                                $fallback = nvidiaTestOpenAiEdit($openaiKey, $openaiModel, $binary, $prompt);
+                                if ($fallback['generated'] !== '') {
+                                    $resultImage = $fallback['generated'];
+                                    $message = '<p class="ok">A NVIDIA Preview bloqueou foto real. A imagem foi gerada pelo provedor alternativo configurado, sem expor a chave e sem alterar o fluxo principal.</p>';
+                                } else {
+                                    $detail .= ' | Alternativa: ' . $fallback['error'];
+                                }
+                            }
+                        }
                         $detail = htmlspecialchars(substr(str_replace(["\r", "\n"], ' ', $detail), 0, 300), ENT_QUOTES, 'UTF-8');
                         $transport = $curlError !== '' ? ': conexão: ' . htmlspecialchars(substr(str_replace(["\r", "\n"], ' ', $curlError), 0, 220), ENT_QUOTES, 'UTF-8') : '';
-                        $message = '<p class="err">NVIDIA não gerou imagem. HTTP ' . $httpCode . ($detail !== '' ? ': ' . $detail : '') . $transport . '</p>';
+                        if ($resultImage === '') {
+                            $message = '<p class="err">NVIDIA não gerou imagem. HTTP ' . $httpCode . ($detail !== '' ? ': ' . $detail : '') . $transport . '</p>';
+                        }
                     }
                 }
         }
