@@ -1843,7 +1843,7 @@ function handleVisagismoGenerate(array $config, array $user): never
     if ($temporaryPath === false || file_put_contents($temporaryPath, $binary) !== strlen($binary)) { if (is_string($temporaryPath)) @unlink($temporaryPath); apiError('visagismo_provider_error', 502); }
     register_shutdown_function(static function () use ($temporaryPath): void { @unlink($temporaryPath); });
     if (!function_exists('curl_init') || !class_exists('CURLFile')) apiError('visagismo_curl_unavailable', 503);
-    $images = []; $httpCode = 0; $providerError = ''; $model = (string)($openai['model'] ?? 'gpt-image-1.5');
+    $images = []; $httpCode = 0; $providerError = ''; $model = (string)($openai['model'] ?? 'gpt-image-1');
     foreach ($styleLabels as $index => $styleLabel) {
         $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle and, if requested, the beard. Do not add text, logos, people or accessories. Apply only this requested style: ' . $styleLabel . '. Face shape: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Create a photorealistic barbershop simulation.';
         $edit = apiVisagismoNvidiaEdit($apiKey, $model, $temporaryPath, $prompt); $httpCode = (int)$edit['http_code']; $providerError = (string)($edit['provider_error'] ?? '');

@@ -884,7 +884,7 @@ function webHandleVisagismoGenerate(): never
     if (!function_exists('curl_init') || !class_exists('CURLFile')) {
         webError('visagismo_curl_unavailable', 503);
     }
-    $model = (string)($openai['model'] ?? 'gpt-image-1.5');
+    $model = (string)($openai['model'] ?? 'gpt-image-1');
     $images = [];
     $openaiHttpCode = 0;
     $providerError = '';
