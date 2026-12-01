@@ -797,7 +797,7 @@ function webVisagismoOpenAiEdit(string $apiKey, string $model, string $temporary
         'prompt' => $prompt,
         'image' => $imageFile,
         'size' => '1024x1024',
-        'quality' => 'high',
+        'quality' => 'medium',
         'output_format' => 'jpeg',
     ];
     $ch = curl_init('https://api.openai.com/v1/images/edits');
