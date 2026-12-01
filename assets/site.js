@@ -1436,22 +1436,7 @@
         const style = selectInput('visagismo-style', {});
         style.multiple = true;
         style.size = 5;
-        addSelectOptions(style, [
-            { id: 'classic', name: 'Clássico e discreto' }, { id: 'modern', name: 'Moderno e marcante' },
-            { id: 'low-maintenance', name: 'Fácil de manter' }, { id: 'fade', name: 'Degradê' },
-            { id: 'buzz', name: 'Máquina bem curto' }, { id: 'crew', name: 'Crew cut' },
-            { id: 'crop', name: 'Crop francês texturizado' }, { id: 'pompadour', name: 'Pompadour' },
-            { id: 'slick-back', name: 'Slick back' }, { id: 'side-part', name: 'Risca lateral' },
-            { id: 'quiff', name: 'Quiff texturizado' }, { id: 'fringe', name: 'Franja texturizada' },
-            { id: 'undercut', name: 'Undercut' }, { id: 'curly-top', name: 'Topo cacheado' },
-            { id: 'long-layers', name: 'Camadas médio/longo' }, { id: 'mohawk', name: 'Moicano discreto' },
-            { id: 'burst-fade', name: 'Burst fade' }, { id: 'beard', name: 'Valorizar a barba' },
-            { id: 'beard-short', name: 'Barba curta alinhada' }, { id: 'beard-boxed', name: 'Barba boxed' },
-            { id: 'beard-full', name: 'Barba cheia natural' }, { id: 'beard-stubble', name: 'Barba por fazer' },
-            { id: 'beard-goatee', name: 'Cavanhaque' }, { id: 'beard-chin', name: 'Barba no queixo' },
-            { id: 'moustache', name: 'Bigode natural' }, { id: 'moustache-handlebar', name: 'Bigode handlebar' },
-            { id: 'beard-van-dyke', name: 'Barba Van Dyke' }
-        ], null);
+        addSelectOptions(style, [{ id: 'classic', name: 'Clássico e discreto' }, { id: 'modern', name: 'Moderno e marcante' }, { id: 'low-maintenance', name: 'Fácil de manter' }, { id: 'fade', name: 'Degradê' }, { id: 'beard', name: 'Valorizar a barba' }], null);
         const result = el('div', { className: 'visagismo-results', hidden: true });
         const message = el('p', { className: 'form-message', 'aria-live': 'polite' });
         const analyze = button('Gerar Antes e Depois', 'button', async () => {
@@ -1465,24 +1450,11 @@
             const controller = new AbortController();
             const timeout = window.setTimeout(() => controller.abort(), 300000);
             try {
-                let completed = 0;
-                message.textContent = `Gerando ${selected.length} simulações ao mesmo tempo...`;
-                const responses = await Promise.all(selected.map((styleId) => api('visagismo_generate', {
-                    method: 'POST',
-                    signal: controller.signal,
-                    body: {
-                        image: selectedDataUrl,
-                        consent: true,
-                        face_shape: faceShape.value || 'unknown',
-                        texture: texture.value || 'unknown',
-                        length: length.value || 'unknown',
-                        styles: [styleId]
-                    }
-                }).then((response) => {
-                    completed += 1;
-                    message.textContent = `Simulações concluídas: ${completed} de ${selected.length}...`;
-                    return response;
-                })));
+                const responses = [];
+                for (let index = 0; index < selected.length; index += 1) {
+                    message.textContent = `Gerando estilo ${index + 1} de ${selected.length}...`;
+                    responses.push(await api('visagismo_generate', { method: 'POST', signal: controller.signal, body: { image: selectedDataUrl, consent: true, face_shape: faceShape.value || 'unknown', texture: texture.value || 'unknown', length: length.value || 'unknown', styles: [selected[index]] } }));
+                }
                 const response = responses[0];
                 clear(result);
                 result.hidden = false;
@@ -1497,7 +1469,7 @@
                         el('div', { className: 'visagismo-comparison' }, [el('figure', {}, [el('img', { src: previewImage.src, alt: `Antes — foto original do cliente para ${label}` }), el('figcaption', { text: 'Antes — foto original' })]), el('figure', {}, [el('img', { src: after, alt: `Depois — simulação ${label}` }), el('figcaption', { text: 'Depois — simulação' })])])
                     ]);
                 });
-                result.append(el('h3', { text: generatedImages.length > 1 ? 'Comparações visuais por estilo' : 'Comparação visual' }), el('p', { className: 'section-description', text: 'Cada estilo selecionado foi gerado separadamente. O resultado é uma referência visual e deve ser confirmado com o cliente.' }), ...comparisons, el('p', { className: 'visagismo-disclaimer', text: 'As imagens geradas são apenas simulações. O cabelo real pode variar conforme textura, volume e execução do corte.' }));
+                result.append(el('h3', { text: generatedImages.length > 1 ? 'Comparações visuais por estilo' : 'Comparação visual' }), el('p', { className: 'section-description', text: 'Cada estilo selecionado foi gerado separadamente. O resultado é uma referência visual e deve ser confirmado com o cliente.' }), comparisons, el('p', { className: 'visagismo-disclaimer', text: 'As imagens geradas são apenas simulações. O cabelo real pode variar conforme textura, volume e execução do corte.' }));
                 message.className = 'form-message success';
                 message.textContent = `Simulação gerada${response.provider ? ` pela ${response.provider === 'nvidia' ? 'NVIDIA' : 'OpenAI'}` : ''}. A foto não foi armazenada pelo aplicativo.`;
             } catch (error) {

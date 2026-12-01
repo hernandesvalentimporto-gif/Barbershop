@@ -818,28 +818,6 @@ function webVisagismoOpenAiEdit(string $apiKey, string $model, string $temporary
     return ['http_code' => $httpCode, 'generated' => $generated, 'curl_error' => $curlError];
 }
 
-/** @return array{http_code:int, generated:string, curl_error:string} */
-function webVisagismoNvidiaEdit(string $apiKey, string $model, string $temporaryPath, string $prompt): array
-{
-    $binary = file_get_contents($temporaryPath);
-    if (!is_string($binary) || $binary === '') return ['http_code' => 0, 'generated' => '', 'curl_error' => 'image_read'];
-    $payload = json_encode([
-        'prompt' => $prompt,
-        'mode' => 'Image Editing',
-        'image' => ['data:image/jpeg;base64,' . base64_encode($binary)],
-        'width' => 1024, 'height' => 1024, 'cfg_scale' => 0,
-        'samples' => 1, 'seed' => 0, 'steps' => 4,
-    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-    if (!is_string($payload)) return ['http_code' => 0, 'generated' => '', 'curl_error' => 'json_encode'];
-    $ch = curl_init('https://ai.api.nvidia.com/v1/genai/black-forest-labs/flux.2-klein-4b');
-    if ($ch === false) return ['http_code' => 0, 'generated' => '', 'curl_error' => 'curl_init'];
-    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 120000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 100, CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Accept: application/json', 'Content-Type: application/json', 'Authorization: Bearer ' . $apiKey], CURLOPT_POSTFIELDS => $payload]);
-    $response = curl_exec($ch); $curlError = curl_error($ch); $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
-    $responseData = is_string($response) ? json_decode($response, true) : null;
-    $generated = is_array($responseData) ? (string)($responseData['artifacts'][0]['base64'] ?? '') : '';
-    return ['http_code' => $httpCode, 'generated' => $generated, 'curl_error' => $curlError];
-}
-
 function webHandleVisagismoGenerate(): never
 {
     webRequireMethod('POST');
@@ -870,18 +848,7 @@ function webHandleVisagismoGenerate(): never
     }
     $styleMap = [
         'classic' => 'clássico e discreto', 'modern' => 'moderno e marcante',
-        'low-maintenance' => 'fácil de manter', 'fade' => 'degradê', 'beard' => 'valorizar a barba',
-        'buzz' => 'corte máquina bem curto', 'crew' => 'crew cut com topo curto',
-        'crop' => 'texturizado crop francês', 'pompadour' => 'pompadour com volume',
-        'slick-back' => 'slick back penteado para trás', 'side-part' => 'risca lateral clássica',
-        'quiff' => 'quiff texturizado', 'fringe' => 'franja texturizada',
-        'undercut' => 'undercut com contraste', 'curly-top' => 'topo cacheado com laterais definidas',
-        'long-layers' => 'cabelo médio ou longo em camadas', 'mohawk' => 'moicano discreto',
-        'burst-fade' => 'burst fade', 'beard-short' => 'barba curta alinhada',
-        'beard-boxed' => 'barba boxed bem desenhada', 'beard-full' => 'barba cheia natural',
-        'beard-stubble' => 'barba por fazer de três dias', 'beard-goatee' => 'cavanhaque definido',
-        'beard-chin' => 'barba no queixo', 'moustache' => 'bigode natural',
-        'moustache-handlebar' => 'bigode handlebar com pontas discretas', 'beard-van-dyke' => 'barba Van Dyke'
+        'low-maintenance' => 'fácil de manter', 'fade' => 'degradê', 'beard' => 'valorizar a barba'
     ];
     $styles = is_array($data['styles'] ?? null) ? array_values(array_filter(array_map('strval', $data['styles']))) : [];
     $styleLabels = array_values(array_filter(array_map(static fn(string $item): string => $styleMap[$item] ?? '', $styles)));
@@ -904,7 +871,7 @@ function webHandleVisagismoGenerate(): never
     $images = [];
     $openaiHttpCode = 0;
     foreach ($styleLabels as $styleIndex => $styleLabel) {
-        $prompt = 'Edit this exact reference photo of a real adult client for a professional barbershop consultation. IDENTITY LOCK: the uploaded photo is the authoritative identity reference; render the exact same person, not a lookalike, model or reinterpretation. Preserve every facial landmark and characteristic exactly: eye shape, eye size and spacing, eyebrows, nose bridge, nose tip and width, lips, philtrum, cheeks, cheekbones, jawline, chin, ears, skin tone and texture, freckles, moles, scars, wrinkles, facial-hair growth pattern, natural asymmetry, age, expression, gaze, head pose and proportions. Do not beautify, stylize, average, masculinize, feminize, rejuvenate or reshape the face. Pixels outside the requested hair or facial-hair area must remain visually unchanged. Apply only this requested haircut or facial-hair style: ' . $styleLabel . '. If the request is primarily a beard or moustache style, preserve the entire haircut and change only the facial hair; do not alter the eyes, nose, cheeks, lips, jaw, skin or expression. If the request is primarily a haircut, preserve the entire beard and face and change only the hair on the head; do not alter anything below the hairline. Keep the original hairline, head proportions, camera angle, lighting, clothing and background exactly. Rebuild only the requested hair or facial hair with individually readable strands, realistic density, natural direction, believable volume, subtle flyaway hairs, slight asymmetry, natural roots, realistic shadowing and a matte-to-natural shine consistent with the original light. Match the original hair texture rather than making it uniformly smooth. Do not create a wig, helmet, painted hair, plastic shine, blurred hair, artificial hairline, beauty retouch, face reshaping, skin smoothing, age change, gender change, extra people, text, logos or accessories. The result must look like the same unedited photograph immediately after a real haircut or beard trim, with natural imperfections preserved. Face shape context: ' . $face . '. Hair texture context: ' . $texture . '. Current length context: ' . $length . '. Apply only the requested style and leave every other visible characteristic unchanged.';
+        $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle and, if requested, the beard, creating one realistic barbershop haircut simulation. Do not beautify, age, gender-swap, reshape the face, add people, text, logos or accessories. Apply only this requested style: ' . $styleLabel . '. Face shape context: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Make the result photorealistic and suitable for showing the client before a haircut.';
         $edit = webVisagismoOpenAiEdit($apiKey, $model, $temporaryPath, $prompt);
         $openaiHttpCode = (int)$edit['http_code'];
         if ($openaiHttpCode >= 200 && $openaiHttpCode < 300 && $edit['generated'] !== '' && $edit['curl_error'] === '') {
