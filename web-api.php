@@ -788,7 +788,7 @@ function webHandleMailTest(): never
     webJsonResponse(['ok' => (bool)$result['ok'], 'result' => $result]);
 }
 
-/** @return array{http_code:int, generated:string, curl_error:string} */
+/** @return array{http_code:int, generated:string, curl_error:string, provider_error:string} */
 function webVisagismoOpenAiEdit(string $apiKey, string $model, string $temporaryPath, string $prompt): array
 {
     $imageFile = new CURLFile($temporaryPath, 'image/jpeg', 'client-photo.jpg');
@@ -815,7 +815,11 @@ function webVisagismoOpenAiEdit(string $apiKey, string $model, string $temporary
     curl_close($ch);
     $responseData = is_string($response) ? json_decode($response, true) : null;
     $generated = is_array($responseData) ? (string)($responseData['data'][0]['b64_json'] ?? '') : '';
-    return ['http_code' => $httpCode, 'generated' => $generated, 'curl_error' => $curlError];
+    $providerError = is_array($responseData) && is_array($responseData['error'] ?? null)
+        ? trim((string)($responseData['error']['message'] ?? $responseData['error']['code'] ?? ''))
+        : '';
+    $providerError = substr(str_replace(["\r", "\n"], ' ', $providerError), 0, 300);
+    return ['http_code' => $httpCode, 'generated' => $generated, 'curl_error' => $curlError, 'provider_error' => $providerError];
 }
 
 function webHandleVisagismoGenerate(): never
@@ -883,10 +887,12 @@ function webHandleVisagismoGenerate(): never
     $model = (string)($openai['model'] ?? 'gpt-image-1.5');
     $images = [];
     $openaiHttpCode = 0;
+    $providerError = '';
     foreach ($styleLabels as $styleIndex => $styleLabel) {
         $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle and, if requested, the beard, creating one realistic barbershop haircut simulation. Do not beautify, age, gender-swap, reshape the face, add people, text, logos or accessories. Apply only this requested style: ' . $styleLabel . '. Face shape context: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Make the result photorealistic and suitable for showing the client before a haircut.';
         $edit = webVisagismoOpenAiEdit($apiKey, $model, $temporaryPath, $prompt);
         $openaiHttpCode = (int)$edit['http_code'];
+        $providerError = (string)($edit['provider_error'] ?? '');
         if ($openaiHttpCode >= 200 && $openaiHttpCode < 300 && $edit['generated'] !== '' && $edit['curl_error'] === '') {
             $images[] = [
                 'style' => $styles[$styleIndex] ?? null,
@@ -913,8 +919,8 @@ function webHandleVisagismoGenerate(): never
     unset($binary, $apiKey);
     if ($openaiHttpCode === 401 || $openaiHttpCode === 403) webError('visagismo_openai_auth_error', 502);
     if ($openaiHttpCode === 429) webError('visagismo_openai_rate_error', 429);
-    if ($openaiHttpCode === 400 || $openaiHttpCode === 422) webError('visagismo_openai_request_error', 422);
-    if ($openaiHttpCode > 0) webError('visagismo_openai_provider_error', 502);
+    if ($openaiHttpCode === 400 || $openaiHttpCode === 422) webJsonResponse(['ok' => false, 'error' => 'visagismo_openai_request_error', 'provider_detail' => $providerError], 422);
+    if ($openaiHttpCode > 0) webJsonResponse(['ok' => false, 'error' => 'visagismo_openai_provider_error', 'provider_detail' => $providerError], 502);
     webError('visagismo_provider_error', 502);
 }
 

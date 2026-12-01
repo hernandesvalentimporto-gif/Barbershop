@@ -1787,7 +1787,7 @@ function handleSync(PDO $pdo, string $prefix, array $user): never
     jsonResponse(['ok' => true, 'accepted' => $accepted, 'queued' => count($accepted)]);
 }
 
-/** @return array{http_code:int, generated:string, curl_error:string} */
+/** @return array{http_code:int, generated:string, curl_error:string, provider_error:string} */
 function apiVisagismoNvidiaEdit(string $apiKey, string $model, string $temporaryPath, string $prompt): array
 {
     $imageFile = new CURLFile($temporaryPath, 'image/jpeg', 'client-photo.jpg');
@@ -1797,7 +1797,11 @@ function apiVisagismoNvidiaEdit(string $apiKey, string $model, string $temporary
     curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 75000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 60, CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $apiKey], CURLOPT_POSTFIELDS => $postFields]);
     $response = curl_exec($ch); $curlError = curl_error($ch); $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
     $responseData = is_string($response) ? json_decode($response, true) : null;
-    return ['http_code' => $httpCode, 'generated' => is_array($responseData) ? (string)($responseData['data'][0]['b64_json'] ?? '') : '', 'curl_error' => $curlError];
+    $providerError = is_array($responseData) && is_array($responseData['error'] ?? null)
+        ? trim((string)($responseData['error']['message'] ?? $responseData['error']['code'] ?? ''))
+        : '';
+    $providerError = substr(str_replace(["\r", "\n"], ' ', $providerError), 0, 300);
+    return ['http_code' => $httpCode, 'generated' => is_array($responseData) ? (string)($responseData['data'][0]['b64_json'] ?? '') : '', 'curl_error' => $curlError, 'provider_error' => $providerError];
 }
 function handleVisagismoGenerate(array $config, array $user): never
 {
@@ -1839,10 +1843,10 @@ function handleVisagismoGenerate(array $config, array $user): never
     if ($temporaryPath === false || file_put_contents($temporaryPath, $binary) !== strlen($binary)) { if (is_string($temporaryPath)) @unlink($temporaryPath); apiError('visagismo_provider_error', 502); }
     register_shutdown_function(static function () use ($temporaryPath): void { @unlink($temporaryPath); });
     if (!function_exists('curl_init') || !class_exists('CURLFile')) apiError('visagismo_curl_unavailable', 503);
-    $images = []; $httpCode = 0; $model = (string)($openai['model'] ?? 'gpt-image-1.5');
+    $images = []; $httpCode = 0; $providerError = ''; $model = (string)($openai['model'] ?? 'gpt-image-1.5');
     foreach ($styleLabels as $index => $styleLabel) {
         $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle and, if requested, the beard. Do not add text, logos, people or accessories. Apply only this requested style: ' . $styleLabel . '. Face shape: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Create a photorealistic barbershop simulation.';
-        $edit = apiVisagismoNvidiaEdit($apiKey, $model, $temporaryPath, $prompt); $httpCode = (int)$edit['http_code'];
+        $edit = apiVisagismoNvidiaEdit($apiKey, $model, $temporaryPath, $prompt); $httpCode = (int)$edit['http_code']; $providerError = (string)($edit['provider_error'] ?? '');
         if ($httpCode >= 200 && $httpCode < 300 && $edit['generated'] !== '' && $edit['curl_error'] === '') { $images[] = ['style' => $styles[$index] ?? null, 'style_label' => $styleLabel, 'image_base64' => $edit['generated'], 'mime_type' => 'image/jpeg']; continue; }
         break;
     }
@@ -1850,8 +1854,9 @@ function handleVisagismoGenerate(array $config, array $user): never
     if (count($images) === count($styleLabels)) jsonResponse(['ok' => true, 'images' => $images, 'image_base64' => $images[0]['image_base64'], 'mime_type' => 'image/jpeg', 'provider' => 'openai']);
     if ($httpCode === 401 || $httpCode === 403) apiError('visagismo_openai_auth_error', 502);
     if ($httpCode === 429) apiError('visagismo_openai_rate_error', 429);
-    if ($httpCode === 400 || $httpCode === 422) apiError('visagismo_openai_request_error', 422);
-    apiError($httpCode > 0 ? 'visagismo_openai_provider_error' : 'visagismo_provider_error', 502);
+    if ($httpCode === 400 || $httpCode === 422) jsonResponse(['ok' => false, 'error' => 'visagismo_openai_request_error', 'provider_detail' => $providerError], 422);
+    if ($httpCode > 0) jsonResponse(['ok' => false, 'error' => 'visagismo_openai_provider_error', 'provider_detail' => $providerError], 502);
+    apiError('visagismo_provider_error', 502);
 }
 
 function runApi(): never
