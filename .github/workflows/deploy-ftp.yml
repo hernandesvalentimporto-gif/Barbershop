@@ -49,6 +49,8 @@ jobs:
             exit 1
           fi
           openai_b64="$(printf %s "$BARBERSHOP_OPENAI_API_KEY" | base64 -w0)"
+          echo "Modelos OpenAI de imagem visíveis para a chave:"
+          curl -fsS https://api.openai.com/v1/models -H "Authorization: Bearer $BARBERSHOP_OPENAI_API_KEY" | jq -r '.data[]?.id' | grep -Ei 'image|dall-e' || true
           printf "%s\n" "<?php" "return [" "  'api_key' => base64_decode('$openai_b64')," "  'model' => 'dall-e-2'," "];" > openai.local.php
           chmod 600 openai.local.php
           if [ -n "$BARBERSHOP_NVIDIA_API_KEY" ]; then
