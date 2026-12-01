@@ -131,7 +131,7 @@ try {
                 $prompt = $prompt !== '' ? $prompt : 'Edit this exact reference photo of an adult client. Preserve identity, face, pose, lighting, clothing and background. Change only the haircut to a modern barbershop style. Create a photorealistic result.';
                 // O endpoint oficial Flux 2 Klein recebe a referência como lista
                 // e documenta somente estes campos para edição de imagem.
-                $payload = json_encode(['prompt' => $prompt, 'image' => ['data:' . $mime . ';base64,' . base64_encode($binary)], 'width' => 1024, 'height' => 1024, 'seed' => 0, 'steps' => 4], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $payload = json_encode(['prompt' => $prompt, 'image' => ['data:' . $mime . ';base64,' . base64_encode($binary)], 'width' => 1024, 'height' => 1024, 'steps' => 4], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
                 $ch = curl_init('https://ai.api.nvidia.com/v1/genai/' . $model);
                 if ($ch === false || !is_string($payload)) {
                     $message = '<p class="err">Não foi possível preparar a chamada NVIDIA.</p>';
