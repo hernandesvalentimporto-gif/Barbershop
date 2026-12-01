@@ -2,16 +2,80 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/web-common.php';
+if (!defined('BARBERSHOP_API_LIBRARY')) {
+    define('BARBERSHOP_API_LIBRARY', true);
+}
+require_once __DIR__ . '/api.php';
 
 function nvidiaTestHtml(string $title, string $body): never
 {
     header('Content-Type: text/html; charset=utf-8');
-    echo '<!doctype html><html lang="pt-BR"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '</title><style>body{font-family:system-ui,sans-serif;background:#111;color:#eee;max-width:760px;margin:32px auto;padding:0 18px}main{background:#1b1b1b;border:1px solid #665526;border-radius:16px;padding:24px}h1{color:#f5d36b}label{display:block;margin:16px 0 6px;font-weight:700}input,textarea,button{box-sizing:border-box;width:100%;padding:12px;border-radius:10px;border:1px solid #665526;background:#111;color:#eee;font:inherit}button{background:#f5d36b;color:#111;font-weight:800;cursor:pointer;margin-top:18px}img{max-width:100%;border-radius:12px;margin-top:18px}.ok{color:#8ee28e}.err{color:#ff9494}small{color:#aaa}</style><main>' . $body . '</main></html>';
+    header('Cache-Control: no-store');
+    echo '<!doctype html><html lang="pt-BR"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '</title><style>body{font-family:system-ui,sans-serif;background:#111;color:#eee;max-width:760px;margin:32px auto;padding:0 18px}main{background:#1b1b1b;border:1px solid #665526;border-radius:16px;padding:24px}h1{color:#f5d36b}label{display:block;margin:16px 0 6px;font-weight:700}input,textarea,button{box-sizing:border-box;width:100%;padding:12px;border-radius:10px;border:1px solid #665526;background:#111;color:#eee;font:inherit}button{background:#f5d36b;color:#111;font-weight:800;cursor:pointer;margin-top:18px}img{max-width:100%;border-radius:12px;margin-top:18px}.ok{color:#8ee28e}.err{color:#ff9494}.info{color:#b9d8ff}small{color:#aaa}</style><main>' . $body . '</main></html>';
+    exit;
+}
+
+function nvidiaTestLoginForm(string $message = ''): never
+{
+    $csrf = htmlspecialchars(webEnsureCsrf(), ENT_QUOTES, 'UTF-8');
+    $body = '<h1>Teste NVIDIA</h1><p class="info">Esta página foi aberta pelo APK e não recebeu o cookie do site. Entre com o mesmo usuário de administrador ou barbeiro para autorizar somente este teste.</p>' . $message . '<form method="post"><input type="hidden" name="action" value="login"><input type="hidden" name="csrf" value="' . $csrf . '"><label for="identifier">E-mail ou telefone</label><input id="identifier" name="identifier" type="text" autocomplete="username" required><label for="password">Senha</label><input id="password" name="password" type="password" autocomplete="current-password" required><button type="submit">Entrar e abrir teste NVIDIA</button></form><small>A senha não é armazenada por esta página. O OpenAI principal não é alterado.</small>';
+    nvidiaTestHtml('Teste NVIDIA', $body);
+}
+
+function nvidiaTestAuthenticate(): array
+{
+    webSessionStart();
+    $token = webSessionToken();
+    webSessionClose();
+    if ($token !== null) {
+        [$pdo, $prefix] = webOpenDatabase();
+        $user = webStoredSessionUser($pdo, $prefix, $token);
+        if (is_array($user)) {
+            return ['pdo' => $pdo, 'prefix' => $prefix, 'user' => $user];
+        }
+        webClearAuthentication();
+        webSessionClose();
+    }
+
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || (string)($_POST['action'] ?? '') !== 'login') {
+        nvidiaTestLoginForm();
+    }
+    if (!webCsrfIsValid() || !hash_equals((string)($_SESSION['csrf_token'] ?? ''), (string)($_POST['csrf'] ?? ''))) {
+        nvidiaTestLoginForm('<p class="err">Sessão expirada. Tente entrar novamente.</p>');
+    }
+    $identifier = trim((string)($_POST['identifier'] ?? ''));
+    $email = filter_var($identifier, FILTER_VALIDATE_EMAIL) !== false ? strtolower($identifier) : '';
+    $phone = $email === '' ? apiNormalizePhone($identifier) : null;
+    $password = (string)($_POST['password'] ?? '');
+    if (($email === '' && $phone === null) || $password === '' || strlen($password) > 4096) {
+        nvidiaTestLoginForm('<p class="err">E-mail/telefone ou senha inválidos.</p>');
+    }
+    if (!webRateLimitAllowed('nvidia_test_login', [$identifier, webClientIdentifier()], 8, 900)) {
+        nvidiaTestLoginForm('<p class="err">Muitas tentativas. Aguarde alguns minutos.</p>');
+    }
+    [$pdo, $prefix] = webOpenDatabase();
+    $stmt = $pdo->prepare("SELECT id, name, email, phone, password_hash, role, status, platform_admin, barbershop_id FROM `{$prefix}users` WHERE (email = ? OR phone = ?) LIMIT 1");
+    $stmt->execute([$email !== '' ? $email : '__no_email__', $phone]);
+    $user = $stmt->fetch();
+    if (!is_array($user) || (string)$user['status'] !== 'active' || !password_verify($password, (string)$user['password_hash'])) {
+        nvidiaTestLoginForm('<p class="err">Credenciais inválidas.</p>');
+    }
+    $role = (string)($user['role'] ?? '');
+    if (!in_array($role, ['admin', 'barber'], true)) {
+        nvidiaTestLoginForm('<p class="err">Apenas administrador ou barbeiro pode acessar este teste.</p>');
+    }
+    ensureSessions($pdo, $prefix);
+    $apiToken = bin2hex(random_bytes(32));
+    $session = $pdo->prepare("INSERT INTO `{$prefix}sessions` (user_id, token_hash, expires_at) VALUES (?, ?, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 DAY))");
+    $session->execute([(int)$user['id'], hash('sha256', $apiToken)]);
+    webSetAuthenticatedSession($apiToken, $user);
+    webSessionClose();
+    header('Location: ' . strtok((string)($_SERVER['REQUEST_URI'] ?? '/nvidia-test.php'), '?'), true, 303);
     exit;
 }
 
 try {
-    $context = webAuthenticatedContext(false);
+    $context = nvidiaTestAuthenticate();
     $role = (string)($context['user']['role'] ?? '');
     if (!in_array($role, ['admin', 'barber'], true)) {
         nvidiaTestHtml('Teste NVIDIA', '<h1>Acesso negado</h1><p>Apenas administrador ou barbeiro pode acessar este teste.</p>');
@@ -19,7 +83,7 @@ try {
 
     $message = '';
     $resultImage = '';
-    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && (string)($_POST['action'] ?? '') !== 'login') {
         $configPath = __DIR__ . '/nvidia.local.php';
         $nvidia = is_file($configPath) ? require $configPath : [];
         $apiKey = trim((string)($nvidia['api_key'] ?? ''));
@@ -37,17 +101,7 @@ try {
                 $message = '<p class="err">Envie uma imagem válida.</p>';
             } else {
                 $prompt = $prompt !== '' ? $prompt : 'Edit this exact reference photo of an adult client. Preserve identity, face, pose, lighting, clothing and background. Change only the haircut to a modern barbershop style. Create a photorealistic result.';
-                $payload = json_encode([
-                    'prompt' => $prompt,
-                    'mode' => 'Image Editing',
-                    'image' => ['data:' . $mime . ';base64,' . base64_encode($binary)],
-                    'width' => 1024,
-                    'height' => 1024,
-                    'cfg_scale' => 0,
-                    'samples' => 1,
-                    'seed' => 0,
-                    'steps' => 4,
-                ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                $payload = json_encode(['prompt' => $prompt, 'mode' => 'Image Editing', 'image' => ['data:' . $mime . ';base64,' . base64_encode($binary)], 'width' => 1024, 'height' => 1024, 'cfg_scale' => 0, 'samples' => 1, 'seed' => 0, 'steps' => 4], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
                 $ch = curl_init('https://ai.api.nvidia.com/v1/genai/' . $model);
                 if ($ch === false || !is_string($payload)) {
                     $message = '<p class="err">Não foi possível preparar a chamada NVIDIA.</p>';
@@ -70,8 +124,8 @@ try {
         }
     }
 
-    $body = '<h1>Teste isolado da NVIDIA</h1><p>Usuário: ' . htmlspecialchars((string)($context['user']['email'] ?? ''), ENT_QUOTES, 'UTF-8') . '</p><small>Esta página não altera o Visagismo OpenAI nem o APK.</small>' . $message . '<form method="post" enctype="multipart/form-data"><label for="image">Foto JPG autorizada</label><input id="image" name="image" type="file" accept="image/jpeg,image/png" required><label for="prompt">Estilo/prompt</label><textarea id="prompt" name="prompt" rows="4">Edit this exact reference photo of an adult client. Preserve identity, face, pose, lighting, clothing and background. Change only the haircut to a classic barbershop style. Create a photorealistic result.</textarea><button type="submit">Testar NVIDIA</button></form>' . ($resultImage !== '' ? '<h2>Resultado NVIDIA</h2><img src="data:image/jpeg;base64,' . $resultImage . '" alt="Resultado do teste NVIDIA">' : '');
+    $body = '<h1>Teste isolado da NVIDIA</h1><p>Usuário: ' . htmlspecialchars((string)($context['user']['email'] ?? ''), ENT_QUOTES, 'UTF-8') . '</p><small>Esta página não altera o Visagismo OpenAI nem o APK.</small>' . $message . '<form method="post" enctype="multipart/form-data"><input type="hidden" name="action" value="generate"><label for="image">Foto JPG autorizada</label><input id="image" name="image" type="file" accept="image/jpeg,image/png" required><label for="prompt">Estilo/prompt</label><textarea id="prompt" name="prompt" rows="4">Edit this exact reference photo of an adult client. Preserve identity, face, pose, lighting, clothing and background. Change only the haircut to a classic barbershop style. Create a photorealistic result.</textarea><button type="submit">Testar NVIDIA</button></form>' . ($resultImage !== '' ? '<h2>Resultado NVIDIA</h2><img src="data:image/jpeg;base64,' . htmlspecialchars($resultImage, ENT_QUOTES, 'UTF-8') . '" alt="Resultado do teste NVIDIA">' : '');
     nvidiaTestHtml('Teste NVIDIA', $body);
 } catch (Throwable $error) {
-    nvidiaTestHtml('Teste NVIDIA', '<h1>Teste NVIDIA</h1><p class="err">Não foi possível abrir o teste. Faça login no site antes de acessar esta página.</p>');
+    nvidiaTestHtml('Teste NVIDIA', '<h1>Teste NVIDIA</h1><p class="err">Não foi possível abrir o teste. Tente entrar novamente.</p>');
 }
