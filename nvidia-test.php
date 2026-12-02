@@ -401,7 +401,9 @@ try {
             static fn(string $style): string => $styleProfiles[$style] ?? $style,
             $selectedStyles
         ));
-        $conservativeInstruction = 'Make a subtle, conservative barbershop edit only inside the white mask. Keep the exact same person, camera framing, aspect ratio, image dimensions, head position, face scale, pose and background; do not crop, zoom, rotate, stretch or recompose the photo. Preserve the original face geometry, head shape, forehead, eyes, nose, mouth, lips, teeth, ears, cheeks, jawline, skin texture, age, expression and clothing. If hair, beard or eyebrows are selected, change only that selected feature inside its masked area; do not treat the selected feature as immutable. Preserve the hairline, original hair volume and beard density outside the selected mask. Do not reshape, slim, widen, smooth, beautify or regenerate any skin or facial structure. Use realistic individual hair strands, natural facial-hair strands, natural eyebrow hairs, shadows and the original camera perspective. Never redraw any black unmasked pixel and never extend the edit beyond the mask.';
+        // Mesmo prompt-base do visagismo principal/OpenAI; a única extensão é
+        // permitir sobrancelhas, pois este teste também possui essa seleção.
+        $conservativeInstruction = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle and, if requested, the beard or eyebrows, creating one realistic barbershop simulation. Do not beautify, age, gender-swap, reshape the face, add people, text, logos or accessories. Apply only the requested style inside the corresponding white mask: ' . ($selectedStyle !== '' ? $selectedStyle : 'natural barbershop refinement') . '. Face shape context: unknown. Hair texture: unknown. Current length: unknown. Make the result photorealistic and suitable for showing the client before a haircut. Keep the original framing, aspect ratio, image dimensions and head position; do not crop, zoom, rotate, stretch or recompose the photo. Never change black unmasked pixels.';
         $featureInstructions = [];
         if (array_filter($selectedStyles, static function (string $style): bool {
             $value = function_exists('mb_strtolower') ? mb_strtolower($style, 'UTF-8') : strtolower($style);
@@ -417,7 +419,7 @@ try {
         }
         $featureInstruction = implode(' ', $featureInstructions);
         if ($selectedStyle !== '') {
-            $instruction = $conservativeInstruction . ' ' . $featureInstruction . ' Apply only these selected changes in the same original photo: ' . $selectedStyle . '. Precise visual profiles: ' . $selectedStyleDetails . '. Make the difference modest and believable, not dramatic. ' . $instruction;
+            $instruction = $featureInstruction . ' Apply only these selected changes in the same original photo: ' . $selectedStyle . '. Precise visual profiles: ' . $selectedStyleDetails . '. Make the difference modest and believable, not dramatic. ' . $instruction;
         }
         if ($apiToken === '' || !is_array($file) || (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             $message = '<p class="err">Bria não configurada ou foto inválida.</p>';
