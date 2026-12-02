@@ -75,6 +75,44 @@ function briaTestMask(int $width, int $height, array $styles = []): string
     return $png;
 }
 
+function briaTestPreserveUnmasked(string $originalBinary, string $generatedBinary, string $maskBinary): string
+{
+    if (!function_exists('imagecreatefromstring') || !function_exists('imagejpeg')) {
+        return $generatedBinary;
+    }
+    $original = @imagecreatefromstring($originalBinary);
+    $generated = @imagecreatefromstring($generatedBinary);
+    $mask = @imagecreatefromstring($maskBinary);
+    if ($original === false || $generated === false || $mask === false) {
+        foreach ([$original, $generated, $mask] as $image) {
+            if ($image !== false) imagedestroy($image);
+        }
+        return $generatedBinary;
+    }
+    $width = min(imagesx($original), imagesx($generated), imagesx($mask));
+    $height = min(imagesy($original), imagesy($generated), imagesy($mask));
+    // Começa pela foto original e aplica somente os pixels brancos da máscara gerada.
+    $composite = imagecreatetruecolor($width, $height);
+    imagecopyresampled($composite, $original, 0, 0, 0, 0, $width, $height, imagesx($original), imagesy($original));
+    for ($y = 0; $y < $height; $y++) {
+        for ($x = 0; $x < $width; $x++) {
+            $maskColor = imagecolorat($mask, $x, $y);
+            $red = ($maskColor >> 16) & 0xFF;
+            if ($red >= 128) {
+                imagesetpixel($composite, $x, $y, imagecolorat($generated, $x, $y));
+            }
+        }
+    }
+    ob_start();
+    imagejpeg($composite, null, 92);
+    $result = ob_get_clean();
+    imagedestroy($original);
+    imagedestroy($generated);
+    imagedestroy($mask);
+    imagedestroy($composite);
+    return is_string($result) && $result !== '' ? $result : $generatedBinary;
+}
+
 function briaTestDownload(string $url): string
 {
     if (!filter_var($url, FILTER_VALIDATE_URL)) {
@@ -156,7 +194,7 @@ function nvidiaTestPrepareImage(string $binary): array
     }
     $width = imagesx($source);
     $height = imagesy($source);
-    $scale = min(1.0, 1024 / max($width, $height));
+    $scale = min(1.0, 1536 / max($width, $height));
     $targetWidth = max(1, (int)round($width * $scale));
     $targetHeight = max(1, (int)round($height * $scale));
     $canvas = imagecreatetruecolor($targetWidth, $targetHeight);
@@ -265,6 +303,7 @@ try {
                     $imageUrl = is_array($decoded) ? (string)($decoded['result']['image_url'] ?? '') : '';
                     $resultBinary = $imageUrl !== '' ? briaTestDownload($imageUrl) : '';
                     if ($resultBinary !== '') {
+                        $resultBinary = briaTestPreserveUnmasked($prepared, $resultBinary, $maskBinary);
                         $resultImage = base64_encode($resultBinary);
                         $message = '<p class="ok">Bria respondeu com uma edição mascarada. O rosto fora da máscara foi preservado pelo endpoint.</p>';
                     } else {
