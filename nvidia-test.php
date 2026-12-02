@@ -39,15 +39,15 @@ function briaTestMask(int $width, int $height, array $styles = []): string
         return !str_contains($value, 'barba') && !str_contains($value, 'bigode') && !str_contains($value, 'cavanhaque') && !str_contains($value, 'stubble') && !str_contains($value, 'pigmentação') && !str_contains($value, 'sobrancelha');
     })) > 0;
     if ($isBrow) {
-        // Faixas um pouco mais altas e largas para acompanhar rostos de proporções diferentes;
-        // olhos, pálpebras e testa continuam fora da máscara.
+        // Faixas mais amplas para a Bria reconhecer a região em rostos de proporções
+        // diferentes; a composição continua preservando tudo que fica fora delas.
         imagefilledpolygon($mask, [
-            (int)($width * 0.15), (int)($height * 0.35), (int)($width * 0.47), (int)($height * 0.33),
-            (int)($width * 0.48), (int)($height * 0.43), (int)($width * 0.16), (int)($height * 0.46)
+            (int)($width * 0.12), (int)($height * 0.30), (int)($width * 0.48), (int)($height * 0.29),
+            (int)($width * 0.49), (int)($height * 0.48), (int)($width * 0.13), (int)($height * 0.49)
         ], 4, $white);
         imagefilledpolygon($mask, [
-            (int)($width * 0.52), (int)($height * 0.33), (int)($width * 0.85), (int)($height * 0.35),
-            (int)($width * 0.84), (int)($height * 0.46), (int)($width * 0.51), (int)($height * 0.43)
+            (int)($width * 0.51), (int)($height * 0.29), (int)($width * 0.88), (int)($height * 0.30),
+            (int)($width * 0.87), (int)($height * 0.49), (int)($width * 0.50), (int)($height * 0.48)
         ], 4, $white);
     }
     if ($isBeard) {
@@ -415,7 +415,7 @@ try {
             $value = function_exists('mb_strtolower') ? mb_strtolower($style, 'UTF-8') : strtolower($style);
             return str_contains($value, 'sobrancelha');
         })) {
-            $featureInstructions[] = 'EYEBROW EDIT IS REQUIRED: visibly apply the selected eyebrow shape, cleanup, arch or slit inside the two eyebrow mask bands. Keep both eyes, eyelids and forehead unchanged. Do not leave the eyebrows identical to the input.';
+            $featureInstructions[] = 'EYEBROW EDIT IS REQUIRED AND MUST BE VISIBLE: clearly change the eyebrow hairs according to the selected style inside the two white eyebrow mask regions. For a marked brow make it visibly cleaner and more defined; for an arch change the arch; for a slit add the requested narrow slit; for natural cleanup remove stray hairs. Keep both eyes, eyelids, nose and forehead structure unchanged. Do not leave the eyebrows identical to the input.';
         }
         if (array_filter($selectedStyles, static fn(string $style): bool => preg_match('/barba|bigode|cavanhaque|stubble|pigmentação/i', $style) === 1)) {
             $featureInstructions[] = 'BEARD EDIT IS REQUIRED: visibly apply the selected beard or moustache style inside the lower-face mask. Keep the lips and facial structure unchanged, but do not leave the facial hair identical to the input.';
