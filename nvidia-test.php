@@ -22,7 +22,7 @@ function nvidiaTestLoginForm(string $message = ''): never
     nvidiaTestHtml('Teste Bria', $body);
 }
 
-function briaTestMask(int $width, int $height): string
+function briaTestMask(int $width, int $height, string $style = ''): string
 {
     if (!function_exists('imagecreatetruecolor') || !function_exists('imagepng')) {
         throw new RuntimeException('A extensão GD é necessária para preparar a máscara de cabelo/barba.');
@@ -31,16 +31,34 @@ function briaTestMask(int $width, int $height): string
     $black = imagecolorallocate($mask, 0, 0, 0);
     $white = imagecolorallocate($mask, 255, 255, 255);
     imagefill($mask, 0, 0, $black);
-    // Máscara conservadora: topo/laterais para cabelo e faixa inferior central para barba.
-    imagefilledpolygon($mask, [
-        0, (int)($height * 0.02), $width, (int)($height * 0.02),
-        $width, (int)($height * 0.28), (int)($width * 0.82), (int)($height * 0.34),
-        (int)($width * 0.18), (int)($height * 0.34), 0, (int)($height * 0.28)
-    ], 5, $white);
-    imagefilledpolygon($mask, [
-        (int)($width * 0.24), (int)($height * 0.62), (int)($width * 0.76), (int)($height * 0.62),
-        (int)($width * 0.70), (int)($height * 0.83), (int)($width * 0.30), (int)($height * 0.83)
-    ], 4, $white);
+    $styleLower = function_exists('mb_strtolower') ? mb_strtolower($style, 'UTF-8') : strtolower($style);
+    $isBeard = str_contains($styleLower, 'barba') || str_contains($styleLower, 'bigode') || str_contains($styleLower, 'cavanhaque') || str_contains($styleLower, 'stubble') || str_contains($styleLower, 'pigmentação');
+    $isBrow = str_contains($styleLower, 'sobrancelha');
+    if ($isBrow) {
+        // Faixas estreitas sobre as sobrancelhas; olhos e restante do rosto ficam pretos/preservados.
+        imagefilledpolygon($mask, [
+            (int)($width * 0.18), (int)($height * 0.40), (int)($width * 0.46), (int)($height * 0.37),
+            (int)($width * 0.47), (int)($height * 0.43), (int)($width * 0.20), (int)($height * 0.46)
+        ], 4, $white);
+        imagefilledpolygon($mask, [
+            (int)($width * 0.54), (int)($height * 0.37), (int)($width * 0.82), (int)($height * 0.40),
+            (int)($width * 0.80), (int)($height * 0.46), (int)($width * 0.53), (int)($height * 0.43)
+        ], 4, $white);
+    } elseif ($isBeard) {
+        // Área do pelo facial: começa abaixo da boca e cobre queixo/mandíbula, sem olhos/nariz.
+        imagefilledpolygon($mask, [
+            (int)($width * 0.18), (int)($height * 0.55), (int)($width * 0.82), (int)($height * 0.55),
+            (int)($width * 0.88), (int)($height * 0.72), (int)($width * 0.72), (int)($height * 0.84),
+            (int)($width * 0.28), (int)($height * 0.84), (int)($width * 0.12), (int)($height * 0.72)
+        ], 6, $white);
+    } else {
+        // Área do cabelo: inclui topo, laterais e contorno superior sem tocar olhos/testa inferior.
+        imagefilledpolygon($mask, [
+            (int)($width * 0.08), (int)($height * 0.06), (int)($width * 0.92), (int)($height * 0.06),
+            (int)($width * 0.94), (int)($height * 0.31), (int)($width * 0.82), (int)($height * 0.40),
+            (int)($width * 0.18), (int)($height * 0.40), (int)($width * 0.06), (int)($height * 0.31)
+        ], 6, $white);
+    }
     ob_start();
     imagepng($mask);
     $png = ob_get_clean();
@@ -185,7 +203,7 @@ try {
         $instruction = trim((string)($_POST['prompt'] ?? ''));
         $selectedStyle = trim((string)($_POST['style'] ?? ''));
         if ($selectedStyle !== '') {
-            $instruction = 'Create this exact barbershop style inside the masked hair/beard/eyebrow area: ' . $selectedStyle . '. ' . $instruction;
+            $instruction = 'Replace the existing hair, beard, moustache or eyebrow style inside the white masked area with this exact barbershop style: ' . $selectedStyle . '. The visible result must clearly show the requested change. Keep the same person and preserve every black unmasked pixel exactly. Do not leave the selected area unchanged. ' . $instruction;
         }
         if ($apiToken === '' || !is_array($file) || (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             $message = '<p class="err">Bria não configurada ou foto inválida.</p>';
@@ -207,7 +225,7 @@ try {
                     $width = imagesx($source);
                     $height = imagesy($source);
                     imagedestroy($source);
-                    $maskBinary = briaTestMask($width, $height);
+                    $maskBinary = briaTestMask($width, $height, $selectedStyle);
                     $payload = [
                         'images' => ['data:' . $preparedMime . ';base64,' . base64_encode($prepared)],
                         'mask' => 'data:image/png;base64,' . base64_encode($maskBinary),
