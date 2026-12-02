@@ -154,6 +154,21 @@ try {
 
     $message = '';
     $resultImage = '';
+    $styleCatalog = [
+        'Cortes clássicos e sociais' => ['Corte social', 'Corte na tesoura', 'Corte clássico penteado para trás', 'Corte executivo', 'Corte lateral com risca', 'Corte militar', 'Corte americano', 'Corte Caesar', 'Corte Ivy League', 'Corte Princeton', 'Corte flat top'],
+        'Degradês e cortes modernos' => ['Degradê baixo (low fade)', 'Degradê médio (mid fade)', 'Degradê alto (high fade)', 'Skin fade / degradê na navalha', 'Taper fade', 'Burst fade', 'Drop fade', 'Temple fade', 'Shadow fade', 'Mullet moderno', 'Wolf cut masculino', 'French crop', 'Textured crop', 'Crew cut', 'Undercut', 'Pompadour', 'Quiff', 'Topete texturizado', 'Corte surfista', 'Corte black power', 'Corte afro com degradê', 'Corte com twists', 'Corte com tranças'],
+        'Barbas e bigodes' => ['Barba cheia curta', 'Barba cheia média', 'Barba cheia longa', 'Barba desenhada', 'Barba degradê', 'Barba lenhador', 'Barba boxed', 'Barba balbo', 'Barba ducktail', 'Barba van dyke', 'Barba royale', 'Barba anchor', 'Barba por fazer / stubble', 'Barba cerrada', 'Cavanhaque', 'Cavanhaque circular', 'Barba sem bigode', 'Bigode chevron', 'Bigode handlebar', 'Bigode inglês', 'Bigode lápis', 'Bigode walrus', 'Barba com pigmentação'],
+        'Sobrancelhas' => ['Sobrancelha natural limpa', 'Sobrancelha masculina marcada', 'Sobrancelha com risquinho', 'Sobrancelha com dois riscos', 'Sobrancelha alinhada na navalha', 'Sobrancelha degradê suave', 'Sobrancelha arqueada discreta']
+    ];
+    $styleHtml = '<label for="style">Estilo de cabelo, barba ou sobrancelha</label><select id="style" name="style"><option value="">Escolha um estilo ou escreva um prompt abaixo</option>';
+    foreach ($styleCatalog as $group => $styles) {
+        $styleHtml .= '<optgroup label="' . htmlspecialchars($group, ENT_QUOTES, 'UTF-8') . '">';
+        foreach ($styles as $style) {
+            $styleHtml .= '<option value="' . htmlspecialchars($style, ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars($style, ENT_QUOTES, 'UTF-8') . '</option>';
+        }
+        $styleHtml .= '</optgroup>';
+    }
+    $styleHtml .= '</select>';
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && (string)($_POST['action'] ?? '') !== 'login') {
         $configPath = __DIR__ . '/bria.local.php';
         $bria = is_file($configPath) ? require $configPath : [];
@@ -161,6 +176,10 @@ try {
         $endpoint = trim((string)($bria['endpoint'] ?? 'https://engine.prod.bria-api.com/v2/image/edit'));
         $file = $_FILES['image'] ?? null;
         $instruction = trim((string)($_POST['prompt'] ?? ''));
+        $selectedStyle = trim((string)($_POST['style'] ?? ''));
+        if ($selectedStyle !== '') {
+            $instruction = 'Create this exact barbershop style inside the masked hair/beard/eyebrow area: ' . $selectedStyle . '. ' . $instruction;
+        }
         if ($apiToken === '' || !is_array($file) || (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             $message = '<p class="err">Bria não configurada ou foto inválida.</p>';
         } elseif ((int)($file['size'] ?? 0) > 5242880) {
@@ -226,7 +245,7 @@ try {
         }
     }
 
-    $body = '<h1>Teste isolado Bria</h1><p>Usuário: ' . htmlspecialchars((string)($context['user']['email'] ?? ''), ENT_QUOTES, 'UTF-8') . '</p><small>Bria Image Edit com máscara conservadora de cabelo/barba. Esta página não altera o Visagismo OpenAI nem o APK.</small>' . $message . '<form method="post" id="nvidia-test-form" enctype="multipart/form-data"><input type="hidden" name="action" value="generate"><label for="image">Foto JPG autorizada</label><input id="image" name="image" type="file" accept="image/jpeg,image/png" required><label for="prompt">Estilo/prompt</label><textarea id="prompt" name="prompt" rows="6">IMAGE EDITING ONLY. Keep the exact same person and exact same original face. Do not regenerate, redraw, beautify, retouch or modify the face in any way. Preserve identity, facial geometry, eyes, eyebrows, nose, mouth, ears, jawline, cheekbones, skin tone, age, expression, head angle, pose, lighting, clothing and background pixel-faithfully. Change only the hair or beard area requested, with a realistic barbershop style. The output must be unmistakably the same person as the input. If exact identity cannot be preserved, leave the face unchanged rather than inventing a new face.</textarea><button type="submit">Testar Bria</button><p id="nvidia-submit-status" aria-live="polite"></p></form>' . ($resultImage !== '' ? '<h2>Resultado Bria</h2><img src="data:image/jpeg;base64,' . htmlspecialchars($resultImage, ENT_QUOTES, 'UTF-8') . '" alt="Resultado do teste Bria">' : '');
+    $body = '<h1>Teste isolado Bria</h1><p>Usuário: ' . htmlspecialchars((string)($context['user']['email'] ?? ''), ENT_QUOTES, 'UTF-8') . '</p><small>Bria Image Edit com máscara conservadora de cabelo/barba. A câmera e a galeria são compatíveis com celular. Esta página não altera o Visagismo OpenAI nem o APK.</small>' . $message . '<form method="post" id="nvidia-test-form" enctype="multipart/form-data"><input type="hidden" name="action" value="generate"><label for="image">Foto da pessoa</label><input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required><small>Toque para abrir a câmera do celular. Se preferir, escolha uma foto da galeria.</small>' . $styleHtml . '<label for="prompt">Instrução complementar</label><textarea id="prompt" name="prompt" rows="5">Altere somente o cabelo, a barba ou a sobrancelha dentro da máscara. Preserve exatamente a mesma pessoa, o mesmo rosto, olhos, nariz, boca, pele, idade, expressão, pose, roupa, iluminação e fundo. Faça uma simulação realista de barbearia e não redesenhe nenhuma área fora da máscara.</textarea><button type="submit">Testar Bria</button><p id="nvidia-submit-status" aria-live="polite"></p></form>' . ($resultImage !== '' ? '<h2>Resultado Bria</h2><img src="data:image/jpeg;base64,' . htmlspecialchars($resultImage, ENT_QUOTES, 'UTF-8') . '" alt="Resultado do teste Bria">' : '');
     nvidiaTestHtml('Teste Bria', $body);
 } catch (Throwable $error) {
     nvidiaTestHtml('Teste Bria', '<h1>Teste Bria</h1><p class="err">Não foi possível abrir o teste. Tente entrar novamente.</p>');
