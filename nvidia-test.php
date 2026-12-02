@@ -105,28 +105,21 @@ try {
     $context = nvidiaTestAuthenticate();
     $role = (string)($context['user']['role'] ?? '');
     if (!in_array($role, ['admin', 'barber'], true)) {
-        nvidiaTestHtml('Teste NVIDIA', '<h1>Acesso negado</h1><p>Apenas administrador ou barbeiro pode acessar este teste.</p>');
+        nvidiaTestHtml('Teste Cloudflare', '<h1>Acesso negado</h1><p>Apenas administrador ou barbeiro pode acessar este teste.</p>');
     }
 
     $message = '';
     $resultImage = '';
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && (string)($_POST['action'] ?? '') !== 'login') {
-        $configPath = __DIR__ . '/nvidia.local.php';
-        $nvidia = is_file($configPath) ? require $configPath : [];
-        $apiKey = trim((string)($nvidia['api_key'] ?? ''));
-        $model = trim((string)($nvidia['model'] ?? 'black-forest-labs/flux.2-klein-4b'));
+        $configPath = __DIR__ . '/cloudflare.local.php';
+        $cloudflare = is_file($configPath) ? require $configPath : [];
+        $apiToken = trim((string)($cloudflare['api_token'] ?? ''));
+        $accountId = trim((string)($cloudflare['account_id'] ?? ''));
+        $model = trim((string)($cloudflare['model'] ?? '@cf/black-forest-labs/flux-2-klein-4b'));
         $file = $_FILES['image'] ?? null;
         $prompt = trim((string)($_POST['prompt'] ?? ''));
-        $exampleId = trim((string)($_POST['example_id'] ?? ''));
-        $imageReference = '';
-        if ($apiKey === '') {
-            $message = '<p class="err">A chave NVIDIA não foi encontrada no servidor. Confira o Secret BARBERSHOP_NVIDIA_API_KEY.</p>';
-        } elseif (in_array($exampleId, ['0', '1', '2'], true)) {
-            // A API Preview oficial aceita somente estas referências de exemplo.
-            $imageReference = 'data:image/png;example_id,' . $exampleId;
-            $prompt = $prompt !== '' ? $prompt : 'Make the reference image visibly different while preserving the main subject.';
-        } elseif (!is_array($file) || (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-            $message = '<p class="err">Escolha uma imagem oficial de exemplo para testar a chave NVIDIA. A API Preview não aceita foto real neste endpoint.</p>';
+        if ($apiToken === '' || $accountId === '' || !is_array($file) || (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $message = '<p class="err">Cloudflare não configurada ou foto inválida.</p>';
         } elseif ((int)($file['size'] ?? 0) > 5242880) {
             $message = '<p class="err">A foto precisa ter no máximo 5 MB.</p>';
         } else {
@@ -135,27 +128,21 @@ try {
             if (!is_string($binary) || !str_starts_with($mime, 'image/')) {
                 $message = '<p class="err">Envie uma imagem válida.</p>';
             } else {
-                [$binary, $mime] = nvidiaTestPrepareImage($binary);
-                $imageReference = 'data:' . $mime . ';base64,' . base64_encode($binary);
                 $prompt = $prompt !== '' ? $prompt : 'Edit this exact reference photo of an adult client. Preserve identity, face, pose, lighting, clothing and background. Change only the haircut to a modern barbershop style. Create a photorealistic result.';
-            }
-        }
-        if ($imageReference !== '') {
-                // O endpoint Flux 2 Klein recebe a referência como lista.
-                $payload = json_encode(['prompt' => $prompt, 'image' => [$imageReference], 'width' => 1024, 'height' => 1024, 'steps' => 4], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-                $ch = curl_init('https://ai.api.nvidia.com/v1/genai/' . $model);
-                if ($ch === false || !is_string($payload)) {
-                    $message = '<p class="err">Não foi possível preparar a chamada NVIDIA.</p>';
+                $imageFile = new CURLFile((string)$file['tmp_name'], $mime, 'client-photo.jpg');
+                $ch = curl_init('https://api.cloudflare.com/client/v4/accounts/' . rawurlencode($accountId) . '/ai/run/' . ltrim($model, '/'));
+                if ($ch === false) {
+                    $message = '<p class="err">Não foi possível preparar a chamada Cloudflare.</p>';
                 } else {
-                    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 90000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 45, CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Accept: application/json', 'Content-Type: application/json', 'Authorization: Bearer ' . $apiKey, 'Expect:'], CURLOPT_POSTFIELDS => $payload]);
+                    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 120000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 60, CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $apiToken, 'Expect:'], CURLOPT_POSTFIELDS => ['prompt' => $prompt, 'image' => $imageFile]]);
                     $response = curl_exec($ch);
                     $curlError = curl_error($ch);
                     $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
                     curl_close($ch);
                     $decoded = is_string($response) ? json_decode($response, true) : null;
-                    $resultImage = is_array($decoded) ? (string)($decoded['artifacts'][0]['base64'] ?? '') : '';
+                    $resultImage = is_array($decoded) ? (string)($decoded['result']['image'] ?? '') : '';
                     if ($resultImage !== '') {
-                        $message = '<p class="ok">NVIDIA respondeu com uma imagem. O fluxo OpenAI não foi alterado.</p>';
+                        $message = '<p class="ok">Cloudflare Workers AI respondeu com uma imagem. O fluxo OpenAI não foi alterado.</p>';
                     } else {
                         $detail = '';
                         if (is_array($decoded)) {
@@ -169,14 +156,15 @@ try {
                         }
                         $detail = htmlspecialchars(substr(str_replace(["\r", "\n"], ' ', $detail), 0, 300), ENT_QUOTES, 'UTF-8');
                         $transport = $curlError !== '' ? ': conexão: ' . htmlspecialchars(substr(str_replace(["\r", "\n"], ' ', $curlError), 0, 220), ENT_QUOTES, 'UTF-8') : '';
-                        $message = '<p class="err">NVIDIA não gerou imagem. HTTP ' . $httpCode . ($detail !== '' ? ': ' . $detail : '') . $transport . '</p>';
+                        $message = '<p class="err">Cloudflare não gerou imagem. HTTP ' . $httpCode . ($detail !== '' ? ': ' . $detail : '') . $transport . '</p>';
                     }
                 }
+            }
         }
     }
 
-    $body = '<h1>Teste isolado da NVIDIA</h1><p>Usuário: ' . htmlspecialchars((string)($context['user']['email'] ?? ''), ENT_QUOTES, 'UTF-8') . '</p><small>Esta página não altera o Visagismo OpenAI nem o APK.</small><p class="info">Primeiro teste a chave com uma imagem oficial de exemplo. A API Preview da NVIDIA não aceita foto real enviada pelo cliente; isso exige um endpoint NVIDIA de produção.</p>' . $message . '<form method="post" id="nvidia-test-form" enctype="multipart/form-data"><input type="hidden" name="action" value="generate"><label for="example_id">Teste recomendado — imagem oficial NVIDIA</label><select id="example_id" name="example_id"><option value="">Escolher depois</option><option value="0">Exemplo 0 — sapo</option><option value="1">Exemplo 1 — quarto</option><option value="2">Exemplo 2 — perfume</option></select><label for="image">Foto real (somente endpoint NVIDIA de produção)</label><input id="image" name="image" type="file" accept="image/jpeg,image/png"><label for="prompt">Estilo/prompt</label><textarea id="prompt" name="prompt" rows="4">Make the reference image visibly different while preserving the main subject.</textarea><button type="submit">Testar NVIDIA</button><p id="nvidia-submit-status" aria-live="polite"></p></form>' . ($resultImage !== '' ? '<h2>Resultado NVIDIA</h2><img src="data:image/jpeg;base64,' . htmlspecialchars($resultImage, ENT_QUOTES, 'UTF-8') . '" alt="Resultado do teste NVIDIA">' : '');
-    nvidiaTestHtml('Teste NVIDIA', $body);
+    $body = '<h1>Teste isolado Cloudflare</h1><p>Usuário: ' . htmlspecialchars((string)($context['user']['email'] ?? ''), ENT_QUOTES, 'UTF-8') . '</p><small>Modelo: @cf/black-forest-labs/flux-2-klein-4b. Esta página não altera o Visagismo OpenAI nem o APK.</small>' . $message . '<form method="post" id="nvidia-test-form" enctype="multipart/form-data"><input type="hidden" name="action" value="generate"><label for="image">Foto JPG autorizada</label><input id="image" name="image" type="file" accept="image/jpeg,image/png" required><label for="prompt">Estilo/prompt</label><textarea id="prompt" name="prompt" rows="4">Edit this exact reference photo of an adult client. Preserve identity, face, pose, lighting, clothing and background. Change only the haircut to a classic barbershop style. Create a photorealistic result.</textarea><button type="submit">Testar Cloudflare</button><p id="nvidia-submit-status" aria-live="polite"></p></form>' . ($resultImage !== '' ? '<h2>Resultado Cloudflare</h2><img src="data:image/jpeg;base64,' . htmlspecialchars($resultImage, ENT_QUOTES, 'UTF-8') . '" alt="Resultado do teste Cloudflare">' : '');
+    nvidiaTestHtml('Teste Cloudflare', $body);
 } catch (Throwable $error) {
-    nvidiaTestHtml('Teste NVIDIA', '<h1>Teste NVIDIA</h1><p class="err">Não foi possível abrir o teste. Tente entrar novamente.</p>');
+    nvidiaTestHtml('Teste Cloudflare', '<h1>Teste Cloudflare</h1><p class="err">Não foi possível abrir o teste. Tente entrar novamente.</p>');
 }
