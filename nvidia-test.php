@@ -402,8 +402,22 @@ try {
             $selectedStyles
         ));
         $conservativeInstruction = 'Make a subtle, conservative barbershop edit only inside the white mask. Keep the exact same person, camera framing, aspect ratio, image dimensions, head position, face scale, pose and background; do not crop, zoom, rotate, stretch or recompose the photo. Preserve the original face geometry, head shape, forehead, eyes, nose, mouth, lips, teeth, ears, cheeks, jawline, skin texture, age, expression and clothing. If hair, beard or eyebrows are selected, change only that selected feature inside its masked area; do not treat the selected feature as immutable. Preserve the hairline, original hair volume and beard density outside the selected mask. Do not reshape, slim, widen, smooth, beautify or regenerate any skin or facial structure. Use realistic individual hair strands, natural facial-hair strands, natural eyebrow hairs, shadows and the original camera perspective. Never redraw any black unmasked pixel and never extend the edit beyond the mask.';
+        $featureInstructions = [];
+        if (array_filter($selectedStyles, static function (string $style): bool {
+            $value = function_exists('mb_strtolower') ? mb_strtolower($style, 'UTF-8') : strtolower($style);
+            return str_contains($value, 'sobrancelha');
+        })) {
+            $featureInstructions[] = 'EYEBROW EDIT IS REQUIRED: visibly apply the selected eyebrow shape, cleanup, arch or slit inside the two eyebrow mask bands. Keep both eyes, eyelids and forehead unchanged. Do not leave the eyebrows identical to the input.';
+        }
+        if (array_filter($selectedStyles, static fn(string $style): bool => preg_match('/barba|bigode|cavanhaque|stubble|pigmentação/i', $style) === 1)) {
+            $featureInstructions[] = 'BEARD EDIT IS REQUIRED: visibly apply the selected beard or moustache style inside the lower-face mask. Keep the lips and facial structure unchanged, but do not leave the facial hair identical to the input.';
+        }
+        if (array_filter($selectedStyles, static fn(string $style): bool => !preg_match('/barba|bigode|cavanhaque|stubble|pigmentação|sobrancelha/i', $style))) {
+            $featureInstructions[] = 'HAIR EDIT IS REQUIRED: visibly apply the selected haircut inside the scalp mask while preserving the original forehead and face.';
+        }
+        $featureInstruction = implode(' ', $featureInstructions);
         if ($selectedStyle !== '') {
-            $instruction = $conservativeInstruction . ' Apply only these selected changes in the same original photo: ' . $selectedStyle . '. Precise visual profiles: ' . $selectedStyleDetails . '. Make the difference modest and believable, not dramatic. ' . $instruction;
+            $instruction = $conservativeInstruction . ' ' . $featureInstruction . ' Apply only these selected changes in the same original photo: ' . $selectedStyle . '. Precise visual profiles: ' . $selectedStyleDetails . '. Make the difference modest and believable, not dramatic. ' . $instruction;
         }
         if ($apiToken === '' || !is_array($file) || (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             $message = '<p class="err">Bria não configurada ou foto inválida.</p>';
