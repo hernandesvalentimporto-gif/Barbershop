@@ -22,7 +22,7 @@ function nvidiaTestLoginForm(string $message = ''): never
     nvidiaTestHtml('Teste Bria', $body);
 }
 
-function briaTestMask(int $width, int $height, string $style = ''): string
+function briaTestMask(int $width, int $height, array $styles = []): string
 {
     if (!function_exists('imagecreatetruecolor') || !function_exists('imagepng')) {
         throw new RuntimeException('A extensão GD é necessária para preparar a máscara de cabelo/barba.');
@@ -31,9 +31,13 @@ function briaTestMask(int $width, int $height, string $style = ''): string
     $black = imagecolorallocate($mask, 0, 0, 0);
     $white = imagecolorallocate($mask, 255, 255, 255);
     imagefill($mask, 0, 0, $black);
-    $styleLower = function_exists('mb_strtolower') ? mb_strtolower($style, 'UTF-8') : strtolower($style);
+    $styleLower = function_exists('mb_strtolower') ? mb_strtolower(implode(' ', $styles), 'UTF-8') : strtolower(implode(' ', $styles));
     $isBeard = str_contains($styleLower, 'barba') || str_contains($styleLower, 'bigode') || str_contains($styleLower, 'cavanhaque') || str_contains($styleLower, 'stubble') || str_contains($styleLower, 'pigmentação');
     $isBrow = str_contains($styleLower, 'sobrancelha');
+    $isHair = count(array_filter($styles, static function (string $one): bool {
+        $value = function_exists('mb_strtolower') ? mb_strtolower($one, 'UTF-8') : strtolower($one);
+        return !str_contains($value, 'barba') && !str_contains($value, 'bigode') && !str_contains($value, 'cavanhaque') && !str_contains($value, 'stubble') && !str_contains($value, 'pigmentação') && !str_contains($value, 'sobrancelha');
+    })) > 0;
     if ($isBrow) {
         // Faixas estreitas sobre as sobrancelhas; olhos e restante do rosto ficam pretos/preservados.
         imagefilledpolygon($mask, [
@@ -44,14 +48,16 @@ function briaTestMask(int $width, int $height, string $style = ''): string
             (int)($width * 0.54), (int)($height * 0.37), (int)($width * 0.82), (int)($height * 0.40),
             (int)($width * 0.80), (int)($height * 0.46), (int)($width * 0.53), (int)($height * 0.43)
         ], 4, $white);
-    } elseif ($isBeard) {
+    }
+    if ($isBeard) {
         // Área do pelo facial: começa abaixo da boca e cobre queixo/mandíbula, sem olhos/nariz.
         imagefilledpolygon($mask, [
             (int)($width * 0.18), (int)($height * 0.55), (int)($width * 0.82), (int)($height * 0.55),
             (int)($width * 0.88), (int)($height * 0.72), (int)($width * 0.72), (int)($height * 0.84),
             (int)($width * 0.28), (int)($height * 0.84), (int)($width * 0.12), (int)($height * 0.72)
         ], 6, $white);
-    } else {
+    }
+    if ($isHair) {
         // Área do cabelo: inclui topo, laterais e contorno superior sem tocar olhos/testa inferior.
         imagefilledpolygon($mask, [
             (int)($width * 0.08), (int)($height * 0.06), (int)($width * 0.92), (int)($height * 0.06),
@@ -178,15 +184,20 @@ try {
         'Barbas e bigodes' => ['Barba cheia curta', 'Barba cheia média', 'Barba cheia longa', 'Barba desenhada', 'Barba degradê', 'Barba lenhador', 'Barba boxed', 'Barba balbo', 'Barba ducktail', 'Barba van dyke', 'Barba royale', 'Barba anchor', 'Barba por fazer / stubble', 'Barba cerrada', 'Cavanhaque', 'Cavanhaque circular', 'Barba sem bigode', 'Bigode chevron', 'Bigode handlebar', 'Bigode inglês', 'Bigode lápis', 'Bigode walrus', 'Barba com pigmentação'],
         'Sobrancelhas' => ['Sobrancelha natural limpa', 'Sobrancelha masculina marcada', 'Sobrancelha com risquinho', 'Sobrancelha com dois riscos', 'Sobrancelha alinhada na navalha', 'Sobrancelha degradê suave', 'Sobrancelha arqueada discreta']
     ];
-    $styleHtml = '<label for="style">Estilo de cabelo, barba ou sobrancelha</label><select id="style" name="style"><option value="">Escolha um estilo ou escreva um prompt abaixo</option>';
-    foreach ($styleCatalog as $group => $styles) {
-        $styleHtml .= '<optgroup label="' . htmlspecialchars($group, ENT_QUOTES, 'UTF-8') . '">';
+    $hairStyles = array_merge($styleCatalog['Cortes clássicos e sociais'], $styleCatalog['Degradês e cortes modernos']);
+    $beardStyles = $styleCatalog['Barbas e bigodes'];
+    $browStyles = $styleCatalog['Sobrancelhas'];
+    $selectStyles = static function (string $name, string $label, array $styles): string {
+        $html = '<label for="' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</label><select id="' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '" name="' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '"><option value="">Não alterar</option>';
         foreach ($styles as $style) {
-            $styleHtml .= '<option value="' . htmlspecialchars($style, ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars($style, ENT_QUOTES, 'UTF-8') . '</option>';
+            $safe = htmlspecialchars($style, ENT_QUOTES, 'UTF-8');
+            $html .= '<option value="' . $safe . '">' . $safe . '</option>';
         }
-        $styleHtml .= '</optgroup>';
-    }
-    $styleHtml .= '</select>';
+        return $html . '</select>';
+    };
+    $styleHtml = $selectStyles('hair_style', 'Cabelo — escolha o corte', $hairStyles)
+        . $selectStyles('beard_style', 'Barba e bigode — escolha o estilo', $beardStyles)
+        . $selectStyles('brow_style', 'Sobrancelha — escolha o estilo', $browStyles);
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && (string)($_POST['action'] ?? '') !== 'login') {
         $configPath = __DIR__ . '/bria.local.php';
         $bria = is_file($configPath) ? require $configPath : [];
@@ -201,9 +212,14 @@ try {
             }
         }
         $instruction = trim((string)($_POST['prompt'] ?? ''));
-        $selectedStyle = trim((string)($_POST['style'] ?? ''));
+        $selectedStyles = array_values(array_filter([
+            trim((string)($_POST['hair_style'] ?? '')),
+            trim((string)($_POST['beard_style'] ?? '')),
+            trim((string)($_POST['brow_style'] ?? '')),
+        ], static fn(string $style): bool => $style !== ''));
+        $selectedStyle = implode(' + ', $selectedStyles);
         if ($selectedStyle !== '') {
-            $instruction = 'Replace the existing hair, beard, moustache or eyebrow style inside the white masked area with this exact barbershop style: ' . $selectedStyle . '. Produce a photorealistic result with natural hair and facial-hair texture, realistic strands, believable edges, matching light, shadows, skin tone and camera perspective. The visible result must clearly show the requested change. Keep the same person and preserve every black unmasked pixel exactly. Do not leave the selected area unchanged. ' . $instruction;
+            $instruction = 'Apply all selected changes in the same original photo: ' . $selectedStyle . '. Replace the existing hair, beard, moustache or eyebrow style inside each corresponding white masked area. Produce a photorealistic result with natural hair and facial-hair texture, realistic strands, believable edges, matching light, shadows, skin tone and camera perspective. Every selected change must be visibly different from the original. Keep the same person and preserve every black unmasked pixel exactly. ' . $instruction;
         }
         if ($apiToken === '' || !is_array($file) || (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             $message = '<p class="err">Bria não configurada ou foto inválida.</p>';
@@ -225,7 +241,7 @@ try {
                     $width = imagesx($source);
                     $height = imagesy($source);
                     imagedestroy($source);
-                    $maskBinary = briaTestMask($width, $height, $selectedStyle);
+                    $maskBinary = briaTestMask($width, $height, $selectedStyles);
                     $payload = [
                         'images' => ['data:' . $preparedMime . ';base64,' . base64_encode($prepared)],
                         'mask' => 'data:image/png;base64,' . base64_encode($maskBinary),
