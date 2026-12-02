@@ -831,6 +831,144 @@ function webVisagismoOpenAiEdit(string $apiKey, string $model, string $temporary
     return ['http_code' => $httpCode, 'generated' => $generated, 'curl_error' => $curlError, 'provider_error' => $providerError];
 }
 
+function webVisagismoBriaMask(int $width, int $height, string $style): string
+{
+    if (!function_exists('imagecreatetruecolor') || !function_exists('imagepng')) {
+        throw new RuntimeException('gd_unavailable');
+    }
+    $mask = imagecreatetruecolor($width, $height);
+    $black = imagecolorallocate($mask, 0, 0, 0);
+    $white = imagecolorallocate($mask, 255, 255, 255);
+    imagefill($mask, 0, 0, $black);
+    $value = function_exists('mb_strtolower') ? mb_strtolower($style, 'UTF-8') : strtolower($style);
+    $isBeard = preg_match('/barba|bigode|cavanhaque|por fazer|stubble|pigmentação/i', $value) === 1;
+    $isBrow = str_contains($value, 'sobrancelha');
+    if ($isBrow) {
+        imagefilledpolygon($mask, [
+            (int)($width * .12), (int)($height * .30), (int)($width * .48), (int)($height * .29),
+            (int)($width * .49), (int)($height * .48), (int)($width * .13), (int)($height * .49)
+        ], 4, $white);
+        imagefilledpolygon($mask, [
+            (int)($width * .51), (int)($height * .29), (int)($width * .88), (int)($height * .30),
+            (int)($width * .87), (int)($height * .49), (int)($width * .50), (int)($height * .48)
+        ], 4, $white);
+    }
+    if ($isBeard) {
+        imagefilledpolygon($mask, [
+            (int)($width * .24), (int)($height * .54), (int)($width * .76), (int)($height * .54),
+            (int)($width * .80), (int)($height * .72), (int)($width * .73), (int)($height * .86),
+            (int)($width * .27), (int)($height * .86), (int)($width * .20), (int)($height * .72)
+        ], 6, $white);
+        imagefilledpolygon($mask, [
+            (int)($width * .31), (int)($height * .50), (int)($width * .69), (int)($height * .50),
+            (int)($width * .70), (int)($height * .66), (int)($width * .30), (int)($height * .66)
+        ], 4, $white);
+    }
+    if (!$isBeard && !$isBrow) {
+        imagefilledpolygon($mask, [
+            (int)($width * .08), (int)($height * .06), (int)($width * .92), (int)($height * .06),
+            (int)($width * .88), (int)($height * .27), (int)($width * .79), (int)($height * .33),
+            (int)($width * .21), (int)($height * .33), (int)($width * .12), (int)($height * .27)
+        ], 6, $white);
+    }
+    ob_start();
+    imagepng($mask);
+    $result = ob_get_clean();
+    imagedestroy($mask);
+    if (!is_string($result) || $result === '') throw new RuntimeException('mask_failed');
+    return $result;
+}
+
+function webVisagismoBriaComposite(string $originalBinary, string $generatedBinary, string $maskBinary): string
+{
+    if (!function_exists('imagecreatefromstring') || !function_exists('imagejpeg')) return $generatedBinary;
+    $original = @imagecreatefromstring($originalBinary);
+    $generated = @imagecreatefromstring($generatedBinary);
+    $mask = @imagecreatefromstring($maskBinary);
+    if ($original === false || $generated === false || $mask === false) return $generatedBinary;
+    $width = imagesx($original);
+    $height = imagesy($original);
+    $composite = imagecreatetruecolor($width, $height);
+    imagecopyresampled($composite, $original, 0, 0, 0, 0, $width, $height, imagesx($original), imagesy($original));
+    $aligned = imagecreatetruecolor($width, $height);
+    $targetRatio = $width / max(1, $height);
+    $generatedRatio = imagesx($generated) / max(1, imagesy($generated));
+    if ($generatedRatio > $targetRatio) {
+        $cropWidth = max(1, (int)round(imagesy($generated) * $targetRatio));
+        $cropHeight = imagesy($generated);
+        $cropX = max(0, (int)floor((imagesx($generated) - $cropWidth) / 2));
+        $cropY = 0;
+    } else {
+        $cropWidth = imagesx($generated);
+        $cropHeight = max(1, (int)round(imagesx($generated) / $targetRatio));
+        $cropX = 0;
+        $cropY = max(0, (int)floor((imagesy($generated) - $cropHeight) / 2));
+    }
+    imagecopyresampled($aligned, $generated, 0, 0, $cropX, $cropY, $width, $height, $cropWidth, $cropHeight);
+    for ($y = 0; $y < $height; $y++) {
+        for ($x = 0; $x < $width; $x++) {
+            $maskColor = imagecolorat($mask, min($x, imagesx($mask) - 1), min($y, imagesy($mask) - 1));
+            if ((($maskColor >> 16) & 0xFF) >= 128) imagesetpixel($composite, $x, $y, imagecolorat($aligned, $x, $y));
+        }
+    }
+    ob_start();
+    imagejpeg($composite, null, 92);
+    $result = ob_get_clean();
+    foreach ([$original, $generated, $mask, $aligned, $composite] as $image) imagedestroy($image);
+    return is_string($result) && $result !== '' ? $result : $generatedBinary;
+}
+
+function webVisagismoBriaDownload(string $url): string
+{
+    if (!filter_var($url, FILTER_VALIDATE_URL)) return '';
+    $ch = curl_init($url);
+    if ($ch === false) return '';
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 120000, CURLOPT_NOSIGNAL => true]);
+    $data = curl_exec($ch);
+    curl_close($ch);
+    return is_string($data) ? $data : '';
+}
+
+/** @return array{http_code:int, generated:string, curl_error:string, provider_error:string} */
+function webVisagismoBriaEdit(string $apiToken, string $endpoint, string $binary, string $style, string $face, string $texture, string $length): array
+{
+    try {
+        $source = @imagecreatefromstring($binary);
+        if ($source === false) throw new RuntimeException('invalid_image');
+        $maskBinary = webVisagismoBriaMask(imagesx($source), imagesy($source), $style);
+        imagedestroy($source);
+        $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing, background, original framing and aspect ratio exactly. Change only the requested barbershop feature inside the white mask: ' . $style . '. Face shape: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Make a photorealistic, modest and believable edit. Never change black unmasked pixels, eyes, nose, mouth or facial structure.';
+        if (str_contains(strtolower($style), 'sobrancelha')) $prompt .= ' The eyebrow change must be clearly visible: apply the requested shape, definition, arch or cleanup without leaving it identical to the input.';
+        if (preg_match('/barba|bigode|cavanhaque|por fazer|stubble|pigmentação/i', $style)) $prompt .= ' The beard or moustache change must be clearly visible while preserving lips and facial structure.';
+        $payload = [
+            'images' => ['data:image/jpeg;base64,' . base64_encode($binary)],
+            'mask' => 'data:image/png;base64,' . base64_encode($maskBinary),
+            'instruction' => $prompt,
+            'sync' => true,
+            'output_type' => 'jpeg',
+            'prompt_content_moderation' => true,
+            'visual_input_content_moderation' => true,
+            'visual_output_content_moderation' => true,
+        ];
+        $ch = curl_init($endpoint);
+        if ($ch === false) throw new RuntimeException('curl_init');
+        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 180000, CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Accept: application/json', 'Content-Type: application/json', 'api_token: ' . $apiToken], CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_SLASHES)]);
+        $response = curl_exec($ch);
+        $curlError = curl_error($ch);
+        $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        $decoded = is_string($response) ? json_decode($response, true) : null;
+        $imageUrl = is_array($decoded) ? (string)($decoded['result']['image_url'] ?? '') : '';
+        $generated = $imageUrl !== '' ? webVisagismoBriaDownload($imageUrl) : '';
+        if ($generated !== '') $generated = webVisagismoBriaComposite($binary, $generated, $maskBinary);
+        $providerError = is_array($decoded) && is_array($decoded['error'] ?? null)
+            ? (string)($decoded['error']['message'] ?? $decoded['error']['details'] ?? $decoded['error']['code'] ?? '') : '';
+        return ['http_code' => $httpCode, 'generated' => $generated, 'curl_error' => $curlError, 'provider_error' => substr(str_replace(["\r", "\n"], ' ', $providerError), 0, 300)];
+    } catch (Throwable $error) {
+        return ['http_code' => 0, 'generated' => '', 'curl_error' => $error->getMessage(), 'provider_error' => ''];
+    }
+}
+
 function webHandleVisagismoGenerate(): never
 {
     webRequireMethod('POST');
@@ -854,11 +992,15 @@ function webHandleVisagismoGenerate(): never
     if (!webRateLimitAllowed('visagismo-v2', [(string)$context['user']['id'], webClientIdentifier()], 8, 600)) {
         webError('visagismo_rate_limited', 429);
     }
-    $openai = webConfig()['openai'] ?? [];
+    $config = webConfig();
+    $openai = is_array($config['openai'] ?? null) ? $config['openai'] : [];
+    $bria = is_array($config['bria'] ?? null) ? $config['bria'] : [];
     $apiKey = trim((string)($openai['api_key'] ?? ''));
-    if ($apiKey === '' || str_contains($apiKey, 'PREENCHA_')) {
-        webError('visagismo_openai_not_configured', 503);
-    }
+    if ($apiKey !== '' && str_contains($apiKey, 'PREENCHA_')) $apiKey = '';
+    $briaToken = trim((string)($bria['api_token'] ?? ''));
+    if ($briaToken !== '' && str_contains($briaToken, 'PREENCHA_')) $briaToken = '';
+    $briaEndpoint = trim((string)($bria['endpoint'] ?? 'https://engine.prod.bria-api.com/v2/image/edit'));
+    if ($apiKey === '' && $briaToken === '') webError('visagismo_providers_not_configured', 503);
     $styleMap = [
         'classic' => 'clássico e discreto', 'modern' => 'moderno e marcante',
         'low-maintenance' => 'fácil de manter', 'fade' => 'degradê',
@@ -898,44 +1040,46 @@ function webHandleVisagismoGenerate(): never
     $openaiHttpCode = 0;
     $providerError = '';
     $providerCurlError = '';
+    $providerFailures = [];
     foreach ($styleLabels as $styleIndex => $styleLabel) {
         $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle and, if requested, the beard, creating one realistic barbershop haircut simulation. Do not beautify, age, gender-swap, reshape the face, add people, text, logos or accessories. Apply only this requested style: ' . $styleLabel . '. Face shape context: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Make the result photorealistic and suitable for showing the client before a haircut.';
-        $edit = webVisagismoOpenAiEdit($apiKey, $model, $temporaryPath, $prompt);
-        $openaiHttpCode = (int)$edit['http_code'];
-        $providerError = (string)($edit['provider_error'] ?? '');
-        $providerCurlError = (string)($edit['curl_error'] ?? '');
-        if ($openaiHttpCode >= 200 && $openaiHttpCode < 300 && $edit['generated'] !== '' && $edit['curl_error'] === '') {
-            $images[] = [
-                'style' => $styles[$styleIndex] ?? null,
-                'style_label' => $styleLabel,
-                'image_base64' => $edit['generated'],
-                'mime_type' => 'image/jpeg',
-            ];
-            continue;
+        if ($apiKey !== '') {
+            $edit = webVisagismoOpenAiEdit($apiKey, $model, $temporaryPath, $prompt);
+            $openaiHttpCode = (int)$edit['http_code'];
+            $providerError = (string)($edit['provider_error'] ?? '');
+            $providerCurlError = (string)($edit['curl_error'] ?? '');
+            if ($openaiHttpCode >= 200 && $openaiHttpCode < 300 && $edit['generated'] !== '' && $edit['curl_error'] === '') {
+                $images[] = ['style' => $styles[$styleIndex] ?? null, 'style_label' => $styleLabel, 'image_base64' => $edit['generated'], 'mime_type' => 'image/jpeg', 'provider' => 'openai'];
+                continue;
+            }
+            $providerFailures[] = 'OpenAI' . ($providerError !== '' ? ': ' . $providerError : ($providerCurlError !== '' ? ': ' . $providerCurlError : ''));
+        }
+        if ($briaToken !== '') {
+            $briaEdit = webVisagismoBriaEdit($briaToken, $briaEndpoint, $binary, $styleLabel, $face, $texture, $length);
+            if ($briaEdit['http_code'] >= 200 && $briaEdit['http_code'] < 300 && $briaEdit['generated'] !== '' && $briaEdit['curl_error'] === '') {
+                $images[] = ['style' => $styles[$styleIndex] ?? null, 'style_label' => $styleLabel, 'image_base64' => base64_encode($briaEdit['generated']), 'mime_type' => 'image/jpeg', 'provider' => 'bria'];
+                continue;
+            }
+            $providerFailures[] = 'Bria' . ($briaEdit['provider_error'] !== '' ? ': ' . $briaEdit['provider_error'] : ($briaEdit['curl_error'] !== '' ? ': ' . $briaEdit['curl_error'] : ''));
         }
         break;
     }
     if (count($images) === count($styleLabels)) {
         $first = $images[0];
-        unset($binary, $apiKey);
+        $providers = array_values(array_unique(array_map(static fn(array $image): string => (string)($image['provider'] ?? ''), $images)));
+        unset($binary, $apiKey, $briaToken);
         webJsonResponse([
             'ok' => true,
             'images' => $images,
             'image_base64' => $first['image_base64'],
             'mime_type' => 'image/jpeg',
             'style_label' => implode(', ', $styleLabels),
-            'provider' => 'openai',
+            'provider' => count($providers) === 1 ? $providers[0] : 'fallback',
         ]);
     }
-    unset($binary, $apiKey);
-    if ($openaiHttpCode === 0 && $providerCurlError !== '') {
-        webError('visagismo_timeout', 504);
-    }
-    if ($openaiHttpCode === 401 || $openaiHttpCode === 403) webError('visagismo_openai_auth_error', 502);
-    if ($openaiHttpCode === 429) webError('visagismo_openai_rate_error', 429);
-    if ($openaiHttpCode === 400 || $openaiHttpCode === 422) webJsonResponse(['ok' => false, 'error' => 'visagismo_openai_request_error', 'provider_detail' => $providerError], 422);
-    if ($openaiHttpCode > 0) webJsonResponse(['ok' => false, 'error' => 'visagismo_openai_provider_error', 'provider_detail' => $providerError], 502);
-    webError('visagismo_provider_error', 502);
+    unset($binary, $apiKey, $briaToken);
+    $detail = substr(implode(' | ', array_filter($providerFailures)), 0, 500);
+    webJsonResponse(['ok' => false, 'error' => 'visagismo_fallback_failed', 'provider_detail' => $detail], 502);
 }
 
 function webDelegateToApi(string $action): never

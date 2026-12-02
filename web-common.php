@@ -82,7 +82,18 @@ function webConfig(): array
                 $config['nvidia'] = array_merge(is_array($config['nvidia'] ?? null) ? $config['nvidia'] : [], $nvidiaValue);
             }
         } catch (Throwable) {
-            // Keep the application usable when the optional NVIDIA configuration is unavailable.
+            // Keep the public configuration usable when the optional NVIDIA configuration is unavailable.
+        }
+    }
+    $briaPath = __DIR__ . '/bria.local.php';
+    if (is_file($briaPath)) {
+        try {
+            $briaValue = require $briaPath;
+            if (is_array($briaValue)) {
+                $config['bria'] = array_merge(is_array($config['bria'] ?? null) ? $config['bria'] : [], $briaValue);
+            }
+        } catch (Throwable) {
+            // Keep the public configuration usable when the optional Bria fallback is unavailable.
         }
     }
     $openaiPath = __DIR__ . '/openai.local.php';

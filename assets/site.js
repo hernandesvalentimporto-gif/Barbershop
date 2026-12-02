@@ -92,6 +92,8 @@
         visagismo_filtered: 'A NVIDIA bloqueou esta solicitação. Tente uma foto e um estilo diferentes.',
         visagismo_real_image_unavailable: 'A chave NVIDIA atual não permite editar fotos reais neste endpoint de demonstração. É necessário habilitar acesso de produção para imagens reais.',
         visagismo_timeout: 'A OpenAI demorou mais que o limite permitido. Tente novamente em instantes.',
+        visagismo_providers_not_configured: 'Nenhum provedor de visagismo está configurado no servidor.',
+        visagismo_fallback_failed: 'A OpenAI e a Bria não conseguiram gerar a simulação agora. Tente novamente em instantes.',
         request_too_large: 'A foto ficou muito grande. Tente outra imagem.'
     };
     const serviceReferences = [
@@ -1464,7 +1466,7 @@
             message.className = 'form-message';
             message.textContent = 'Enviando a foto com segurança e gerando a simulação...';
             const controller = new AbortController();
-            const timeout = window.setTimeout(() => controller.abort(), 90000);
+            const timeout = window.setTimeout(() => controller.abort(), 240000);
             try {
                 const responses = [];
                 for (let index = 0; index < selected.length; index += 1) {
@@ -1487,7 +1489,8 @@
                 });
                 result.append(el('h3', { text: generatedImages.length > 1 ? 'Comparações visuais por estilo' : 'Comparação visual' }), el('p', { className: 'section-description', text: 'Cada estilo selecionado foi gerado separadamente. O resultado é uma referência visual e deve ser confirmado com o cliente.' }), ...comparisons, el('p', { className: 'visagismo-disclaimer', text: 'As imagens geradas são apenas simulações. O cabelo real pode variar conforme textura, volume e execução do corte.' }));
                 message.className = 'form-message success';
-                message.textContent = `Simulação gerada${response.provider ? ` pela ${response.provider === 'nvidia' ? 'NVIDIA' : 'OpenAI'}` : ''}. A foto não foi armazenada pelo aplicativo.`;
+                const providerLabel = response.provider === 'bria' ? 'Bria' : response.provider === 'fallback' ? 'OpenAI/Bria' : 'OpenAI';
+                message.textContent = `Simulação gerada pela ${providerLabel}. A foto não foi armazenada pelo aplicativo.`;
             } catch (error) {
                 message.className = 'form-message error';
                 message.textContent = error && error.name === 'AbortError' ? errorLabels.visagismo_timeout : friendlyError(error);
