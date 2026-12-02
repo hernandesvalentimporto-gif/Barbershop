@@ -1464,7 +1464,7 @@
             message.className = 'form-message';
             message.textContent = 'Enviando a foto com segurança e gerando a simulação...';
             const controller = new AbortController();
-            const timeout = window.setTimeout(() => controller.abort(), 300000);
+            const timeout = window.setTimeout(() => controller.abort(), 90000);
             try {
                 const responses = [];
                 for (let index = 0; index < selected.length; index += 1) {

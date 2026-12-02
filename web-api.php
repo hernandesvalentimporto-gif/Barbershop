@@ -805,7 +805,7 @@ function webVisagismoOpenAiEdit(string $apiKey, string $model, string $temporary
         return ['http_code' => 0, 'generated' => '', 'curl_error' => 'curl_init'];
     }
     curl_setopt_array($ch, [
-        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 75000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 60, CURLOPT_NOSIGNAL => true,
+        CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 65000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 45, CURLOPT_NOSIGNAL => true,
         CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $apiKey],
         CURLOPT_POSTFIELDS => $postFields,
     ]);
@@ -897,11 +897,13 @@ function webHandleVisagismoGenerate(): never
     $images = [];
     $openaiHttpCode = 0;
     $providerError = '';
+    $providerCurlError = '';
     foreach ($styleLabels as $styleIndex => $styleLabel) {
         $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle and, if requested, the beard, creating one realistic barbershop haircut simulation. Do not beautify, age, gender-swap, reshape the face, add people, text, logos or accessories. Apply only this requested style: ' . $styleLabel . '. Face shape context: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Make the result photorealistic and suitable for showing the client before a haircut.';
         $edit = webVisagismoOpenAiEdit($apiKey, $model, $temporaryPath, $prompt);
         $openaiHttpCode = (int)$edit['http_code'];
         $providerError = (string)($edit['provider_error'] ?? '');
+        $providerCurlError = (string)($edit['curl_error'] ?? '');
         if ($openaiHttpCode >= 200 && $openaiHttpCode < 300 && $edit['generated'] !== '' && $edit['curl_error'] === '') {
             $images[] = [
                 'style' => $styles[$styleIndex] ?? null,
@@ -926,6 +928,9 @@ function webHandleVisagismoGenerate(): never
         ]);
     }
     unset($binary, $apiKey);
+    if ($openaiHttpCode === 0 && $providerCurlError !== '') {
+        webError('visagismo_timeout', 504);
+    }
     if ($openaiHttpCode === 401 || $openaiHttpCode === 403) webError('visagismo_openai_auth_error', 502);
     if ($openaiHttpCode === 429) webError('visagismo_openai_rate_error', 429);
     if ($openaiHttpCode === 400 || $openaiHttpCode === 422) webJsonResponse(['ok' => false, 'error' => 'visagismo_openai_request_error', 'provider_detail' => $providerError], 422);
