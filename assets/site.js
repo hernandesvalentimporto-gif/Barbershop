@@ -1468,17 +1468,13 @@
             const controller = new AbortController();
             const timeout = window.setTimeout(() => controller.abort(), 240000);
             try {
-                const responses = [];
-                for (let index = 0; index < selected.length; index += 1) {
-                    message.textContent = `Gerando estilo ${index + 1} de ${selected.length}...`;
-                    responses.push(await api('visagismo_generate', { method: 'POST', signal: controller.signal, body: { image: selectedDataUrl, consent: true, face_shape: faceShape.value || 'unknown', texture: texture.value || 'unknown', length: length.value || 'unknown', styles: [selected[index]] } }));
-                }
-                const response = responses[0];
+                message.textContent = 'Gerando uma única simulação com cabelo, barba e sobrancelha selecionados...';
+                const response = await api('visagismo_generate', { method: 'POST', signal: controller.signal, body: { image: selectedDataUrl, consent: true, face_shape: faceShape.value || 'unknown', texture: texture.value || 'unknown', length: length.value || 'unknown', styles: selected } });
                 clear(result);
                 result.hidden = false;
-                const generatedImages = responses.flatMap((item, index) => Array.isArray(item.images) && item.images.length
-                    ? item.images
-                    : [{ image_base64: item.image_base64, mime_type: item.mime_type, style_label: item.style_label || selected[index] }]);
+                const generatedImages = Array.isArray(response.images) && response.images.length
+                    ? response.images
+                    : [{ image_base64: response.image_base64, mime_type: response.mime_type, style_label: response.style_label || selected.join(' + ') }];
                 const comparisons = generatedImages.map((generated, index) => {
                     const label = generated.style_label || selected[index] || `Estilo ${index + 1}`;
                     const after = `data:${generated.mime_type || 'image/jpeg'};base64,${generated.image_base64}`;
@@ -1487,7 +1483,7 @@
                         el('div', { className: 'visagismo-comparison' }, [el('figure', {}, [el('img', { src: previewImage.src, alt: `Antes — foto original do cliente para ${label}` }), el('figcaption', { text: 'Antes — foto original' })]), el('figure', {}, [el('img', { src: after, alt: `Depois — simulação ${label}` }), el('figcaption', { text: 'Depois — simulação' })])])
                     ]);
                 });
-                result.append(el('h3', { text: generatedImages.length > 1 ? 'Comparações visuais por estilo' : 'Comparação visual' }), el('p', { className: 'section-description', text: 'Cada estilo selecionado foi gerado separadamente. O resultado é uma referência visual e deve ser confirmado com o cliente.' }), ...comparisons, el('p', { className: 'visagismo-disclaimer', text: 'As imagens geradas são apenas simulações. O cabelo real pode variar conforme textura, volume e execução do corte.' }));
+                result.append(el('h3', { text: 'Comparação visual' }), el('p', { className: 'section-description', text: 'Cabelo, barba e sobrancelha selecionados foram aplicados juntos na mesma imagem.' }), ...comparisons, el('p', { className: 'visagismo-disclaimer', text: 'A imagem gerada é apenas uma simulação. O resultado real pode variar conforme textura, volume e execução do corte.' }));
                 message.className = 'form-message success';
                 const providerLabel = response.provider === 'bria' ? 'Bria' : response.provider === 'fallback' ? 'OpenAI/Bria' : 'OpenAI';
                 message.textContent = `Simulação gerada pela ${providerLabel}. A foto não foi armazenada pelo aplicativo.`;

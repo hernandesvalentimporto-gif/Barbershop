@@ -843,6 +843,7 @@ function webVisagismoBriaMask(int $width, int $height, string $style): string
     $value = function_exists('mb_strtolower') ? mb_strtolower($style, 'UTF-8') : strtolower($style);
     $isBeard = preg_match('/barba|bigode|cavanhaque|por fazer|stubble|pigmentação/i', $value) === 1;
     $isBrow = str_contains($value, 'sobrancelha');
+    $hasHair = preg_match('/corte|clássico|discreto|moderno|degradê|máquina|crew|crop|pompadour|slick|risca|quiff|franja|undercut|topo|camadas|moicano|burst|fácil de manter/i', $value) === 1;
     if ($isBrow) {
         imagefilledpolygon($mask, [
             (int)($width * .12), (int)($height * .30), (int)($width * .48), (int)($height * .29),
@@ -864,7 +865,7 @@ function webVisagismoBriaMask(int $width, int $height, string $style): string
             (int)($width * .70), (int)($height * .66), (int)($width * .30), (int)($height * .66)
         ], 4, $white);
     }
-    if (!$isBeard && !$isBrow) {
+    if ($hasHair || (!$isBeard && !$isBrow)) {
         imagefilledpolygon($mask, [
             (int)($width * .08), (int)($height * .06), (int)($width * .92), (int)($height * .06),
             (int)($width * .88), (int)($height * .27), (int)($width * .79), (int)($height * .33),
@@ -1041,30 +1042,28 @@ function webHandleVisagismoGenerate(): never
     $providerError = '';
     $providerCurlError = '';
     $providerFailures = [];
-    foreach ($styleLabels as $styleIndex => $styleLabel) {
-        $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Change only the hairstyle and, if requested, the beard, creating one realistic barbershop haircut simulation. Do not beautify, age, gender-swap, reshape the face, add people, text, logos or accessories. Apply only this requested style: ' . $styleLabel . '. Face shape context: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Make the result photorealistic and suitable for showing the client before a haircut.';
-        if ($apiKey !== '') {
-            $edit = webVisagismoOpenAiEdit($apiKey, $model, $temporaryPath, $prompt);
-            $openaiHttpCode = (int)$edit['http_code'];
-            $providerError = (string)($edit['provider_error'] ?? '');
-            $providerCurlError = (string)($edit['curl_error'] ?? '');
-            if ($openaiHttpCode >= 200 && $openaiHttpCode < 300 && $edit['generated'] !== '' && $edit['curl_error'] === '') {
-                $images[] = ['style' => $styles[$styleIndex] ?? null, 'style_label' => $styleLabel, 'image_base64' => $edit['generated'], 'mime_type' => 'image/jpeg', 'provider' => 'openai'];
-                continue;
-            }
+    $styleLabel = implode(' + ', $styleLabels);
+    $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Apply all requested changes together in ONE final image: ' . $styleLabel . '. Change only the hairstyle, beard or eyebrows requested. Do not beautify, age, gender-swap, reshape the face, add people, text, logos or accessories. Face shape context: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Make the result photorealistic and suitable for showing the client before a haircut.';
+    if ($apiKey !== '') {
+        $edit = webVisagismoOpenAiEdit($apiKey, $model, $temporaryPath, $prompt);
+        $openaiHttpCode = (int)$edit['http_code'];
+        $providerError = (string)($edit['provider_error'] ?? '');
+        $providerCurlError = (string)($edit['curl_error'] ?? '');
+        if ($openaiHttpCode >= 200 && $openaiHttpCode < 300 && $edit['generated'] !== '' && $edit['curl_error'] === '') {
+            $images[] = ['style' => $styles, 'style_label' => $styleLabel, 'image_base64' => $edit['generated'], 'mime_type' => 'image/jpeg', 'provider' => 'openai'];
+        } else {
             $providerFailures[] = 'OpenAI' . ($providerError !== '' ? ': ' . $providerError : ($providerCurlError !== '' ? ': ' . $providerCurlError : ''));
         }
-        if ($briaToken !== '') {
-            $briaEdit = webVisagismoBriaEdit($briaToken, $briaEndpoint, $binary, $styleLabel, $face, $texture, $length);
-            if ($briaEdit['http_code'] >= 200 && $briaEdit['http_code'] < 300 && $briaEdit['generated'] !== '' && $briaEdit['curl_error'] === '') {
-                $images[] = ['style' => $styles[$styleIndex] ?? null, 'style_label' => $styleLabel, 'image_base64' => base64_encode($briaEdit['generated']), 'mime_type' => 'image/jpeg', 'provider' => 'bria'];
-                continue;
-            }
+    }
+    if (!$images && $briaToken !== '') {
+        $briaEdit = webVisagismoBriaEdit($briaToken, $briaEndpoint, $binary, $styleLabel, $face, $texture, $length);
+        if ($briaEdit['http_code'] >= 200 && $briaEdit['http_code'] < 300 && $briaEdit['generated'] !== '' && $briaEdit['curl_error'] === '') {
+            $images[] = ['style' => $styles, 'style_label' => $styleLabel, 'image_base64' => base64_encode($briaEdit['generated']), 'mime_type' => 'image/jpeg', 'provider' => 'bria'];
+        } else {
             $providerFailures[] = 'Bria' . ($briaEdit['provider_error'] !== '' ? ': ' . $briaEdit['provider_error'] : ($briaEdit['curl_error'] !== '' ? ': ' . $briaEdit['curl_error'] : ''));
         }
-        break;
     }
-    if (count($images) === count($styleLabels)) {
+    if (count($images) === 1) {
         $first = $images[0];
         $providers = array_values(array_unique(array_map(static fn(array $image): string => (string)($image['provider'] ?? ''), $images)));
         unset($binary, $apiKey, $briaToken);
