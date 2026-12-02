@@ -59,7 +59,7 @@ jobs:
           fi
           if [ -n "$BARBERSHOP_CLOUDFLARE_API_TOKEN" ]; then
             cloudflare_b64="$(printf %s "$BARBERSHOP_CLOUDFLARE_API_TOKEN" | base64 -w0)"
-            printf "%s\n" "<?php" "return [" "  'api_token' => base64_decode('$cloudflare_b64')," "  'account_id' => 'f0483f1b36ba98d6bef5bfbc359b60f6'," "  'model' => '@cf/black-forest-labs/flux-2-klein-9b'," "];" > cloudflare.local.php
+            printf "%s\n" "<?php" "return [" "  'api_token' => base64_decode('$cloudflare_b64')," "  'account_id' => 'e8120e647c70398497426638c7f065aa'," "  'model' => '@cf/black-forest-labs/flux-2-klein-9b'," "];" > cloudflare.local.php
             chmod 600 cloudflare.local.php
           fi
 
