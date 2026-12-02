@@ -39,23 +39,29 @@ function briaTestMask(int $width, int $height, array $styles = []): string
         return !str_contains($value, 'barba') && !str_contains($value, 'bigode') && !str_contains($value, 'cavanhaque') && !str_contains($value, 'stubble') && !str_contains($value, 'pigmentação') && !str_contains($value, 'sobrancelha');
     })) > 0;
     if ($isBrow) {
-        // Faixas estreitas sobre as sobrancelhas; olhos e restante do rosto ficam pretos/preservados.
+        // Faixas um pouco mais altas e largas para acompanhar rostos de proporções diferentes;
+        // olhos, pálpebras e testa continuam fora da máscara.
         imagefilledpolygon($mask, [
-            (int)($width * 0.18), (int)($height * 0.40), (int)($width * 0.46), (int)($height * 0.37),
-            (int)($width * 0.47), (int)($height * 0.43), (int)($width * 0.20), (int)($height * 0.46)
+            (int)($width * 0.15), (int)($height * 0.35), (int)($width * 0.47), (int)($height * 0.33),
+            (int)($width * 0.48), (int)($height * 0.43), (int)($width * 0.16), (int)($height * 0.46)
         ], 4, $white);
         imagefilledpolygon($mask, [
-            (int)($width * 0.54), (int)($height * 0.37), (int)($width * 0.82), (int)($height * 0.40),
-            (int)($width * 0.80), (int)($height * 0.46), (int)($width * 0.53), (int)($height * 0.43)
+            (int)($width * 0.52), (int)($height * 0.33), (int)($width * 0.85), (int)($height * 0.35),
+            (int)($width * 0.84), (int)($height * 0.46), (int)($width * 0.51), (int)($height * 0.43)
         ], 4, $white);
     }
     if ($isBeard) {
-        // Área conservadora do pelo facial: evita bochechas, nariz, boca e linha da mandíbula.
+        // Inclui bigode e queixo, mas deixa nariz, lábios, bochechas altas e a mandíbula externa intactos.
         imagefilledpolygon($mask, [
-            (int)($width * 0.25), (int)($height * 0.61), (int)($width * 0.75), (int)($height * 0.61),
-            (int)($width * 0.80), (int)($height * 0.72), (int)($width * 0.69), (int)($height * 0.82),
-            (int)($width * 0.31), (int)($height * 0.82), (int)($width * 0.20), (int)($height * 0.72)
+            (int)($width * 0.24), (int)($height * 0.54), (int)($width * 0.76), (int)($height * 0.54),
+            (int)($width * 0.80), (int)($height * 0.72), (int)($width * 0.73), (int)($height * 0.86),
+            (int)($width * 0.27), (int)($height * 0.86), (int)($width * 0.20), (int)($height * 0.72)
         ], 6, $white);
+        // Faixa central separada para bigode/cavanhaque, sem liberar as bochechas.
+        imagefilledpolygon($mask, [
+            (int)($width * 0.31), (int)($height * 0.50), (int)($width * 0.69), (int)($height * 0.50),
+            (int)($width * 0.70), (int)($height * 0.66), (int)($width * 0.30), (int)($height * 0.66)
+        ], 4, $white);
     }
     if ($isHair) {
         // Área conservadora do cabelo: mantém testa, rosto, olhos e laterais inferiores intactos.
@@ -374,7 +380,7 @@ try {
             static fn(string $style): string => $styleProfiles[$style] ?? $style,
             $selectedStyles
         ));
-        $conservativeInstruction = 'Make a very subtle, conservative barbershop edit only inside the white mask. Keep the exact same person and preserve the original face geometry, head shape, forehead, hairline, eyes, eyebrows, nose, mouth, lips, teeth, ears, cheeks, jawline, skin texture, age, expression, pose, clothing, lighting and background. Do not reshape, slim, widen, smooth, beautify or regenerate the face. Keep the original hair volume and beard density unless a small natural trim is strictly necessary. Use realistic individual hair strands, natural shadows and the original camera perspective. Never redraw any black unmasked pixel and never extend the edit beyond the mask.';
+        $conservativeInstruction = 'Make a subtle, conservative barbershop edit only inside the white mask. Keep the exact same person and preserve the original face geometry, head shape, forehead, eyes, nose, mouth, lips, teeth, ears, cheeks, jawline, skin texture, age, expression, pose, clothing, lighting and background. If hair, beard or eyebrows are selected, change only that selected feature inside its masked area; do not treat the selected feature as immutable. Preserve the hairline, original hair volume and beard density outside the selected mask. Do not reshape, slim, widen, smooth, beautify or regenerate any skin or facial structure. Use realistic individual hair strands, natural facial-hair strands, natural eyebrow hairs, shadows and the original camera perspective. Never redraw any black unmasked pixel and never extend the edit beyond the mask.';
         if ($selectedStyle !== '') {
             $instruction = $conservativeInstruction . ' Apply only these selected changes in the same original photo: ' . $selectedStyle . '. Precise visual profiles: ' . $selectedStyleDetails . '. Make the difference modest and believable, not dramatic. ' . $instruction;
         }
