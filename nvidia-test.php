@@ -50,19 +50,19 @@ function briaTestMask(int $width, int $height, array $styles = []): string
         ], 4, $white);
     }
     if ($isBeard) {
-        // Área do pelo facial: começa abaixo da boca e cobre queixo/mandíbula, sem olhos/nariz.
+        // Área conservadora do pelo facial: evita bochechas, nariz, boca e linha da mandíbula.
         imagefilledpolygon($mask, [
-            (int)($width * 0.18), (int)($height * 0.55), (int)($width * 0.82), (int)($height * 0.55),
-            (int)($width * 0.88), (int)($height * 0.72), (int)($width * 0.72), (int)($height * 0.84),
-            (int)($width * 0.28), (int)($height * 0.84), (int)($width * 0.12), (int)($height * 0.72)
+            (int)($width * 0.25), (int)($height * 0.61), (int)($width * 0.75), (int)($height * 0.61),
+            (int)($width * 0.80), (int)($height * 0.72), (int)($width * 0.69), (int)($height * 0.82),
+            (int)($width * 0.31), (int)($height * 0.82), (int)($width * 0.20), (int)($height * 0.72)
         ], 6, $white);
     }
     if ($isHair) {
-        // Área do cabelo: inclui topo, laterais e contorno superior sem tocar olhos/testa inferior.
+        // Área conservadora do cabelo: mantém testa, rosto, olhos e laterais inferiores intactos.
         imagefilledpolygon($mask, [
             (int)($width * 0.08), (int)($height * 0.06), (int)($width * 0.92), (int)($height * 0.06),
-            (int)($width * 0.94), (int)($height * 0.31), (int)($width * 0.82), (int)($height * 0.40),
-            (int)($width * 0.18), (int)($height * 0.40), (int)($width * 0.06), (int)($height * 0.31)
+            (int)($width * 0.88), (int)($height * 0.27), (int)($width * 0.79), (int)($height * 0.33),
+            (int)($width * 0.21), (int)($height * 0.33), (int)($width * 0.12), (int)($height * 0.27)
         ], 6, $white);
     }
     ob_start();
@@ -271,6 +271,74 @@ try {
     $hairStyles = array_merge($styleCatalog['Cortes clássicos e sociais'], $styleCatalog['Degradês e cortes modernos']);
     $beardStyles = $styleCatalog['Barbas e bigodes'];
     $browStyles = $styleCatalog['Sobrancelhas'];
+    // A API recebe uma descrição visual, não apenas o nome comercial do corte.
+    // Isso evita que estilos diferentes acabem produzindo sempre o mesmo resultado.
+    $styleProfiles = [
+        'Corte social' => 'classic short business haircut, neat sides and a natural medium-length top combed softly to the side',
+        'Corte na tesoura' => 'scissor-cut haircut with natural tapered sides, soft layering and a medium textured top; no clipper fade',
+        'Corte clássico penteado para trás' => 'classic medium top brushed backward with a subtle natural side shape, tapered sides and no exaggerated shine',
+        'Corte executivo' => 'conservative executive haircut, short tidy sides, clean natural part and moderate side-swept top',
+        'Corte lateral com risca' => 'clean side-part haircut with a subtle realistic part line, tapered sides and controlled side-swept top',
+        'Corte militar' => 'short military crew cut, very short even sides and a slightly longer but low-profile top',
+        'Corte americano' => 'classic American taper haircut with gradually shortened sides and a natural textured top, not a high skin fade',
+        'Corte Caesar' => 'short Caesar haircut with a compact textured top and a restrained short forward fringe',
+        'Corte Ivy League' => 'Ivy League haircut with short tapered sides and a refined longer top naturally swept to the side',
+        'Corte Princeton' => 'Princeton haircut with neatly tapered sides and a moderate classic top with a soft side part',
+        'Corte flat top' => 'structured flat-top haircut with a level short top and clean tapered sides, keeping realistic proportions',
+        'Degradê baixo (low fade)' => 'low fade beginning just above the ears, smoothly blended into a modest textured top; preserve the original hairline',
+        'Degradê médio (mid fade)' => 'medium fade starting around the temples, smoothly blended sides and a natural moderate textured top',
+        'Degradê alto (high fade)' => 'high fade on the upper sides with a clearly shorter perimeter and a natural controlled top; do not alter forehead or face',
+        'Skin fade / degradê na navalha' => 'very close skin fade only on the lower sides and nape, clean gradual transition and a natural top',
+        'Taper fade' => 'subtle taper fade only around temples, sideburns and nape, leaving most side volume and the original top intact',
+        'Burst fade' => 'small curved burst fade around the ears, with the back and top left natural and proportional',
+        'Drop fade' => 'drop fade that curves naturally behind the ears and drops toward the nape, with a moderate textured top',
+        'Temple fade' => 'restrained temple fade around the temples and sideburns only, preserving side volume and top length',
+        'Shadow fade' => 'soft shadow fade with visible dark stubble at the shortest area, never a completely bald transition',
+        'Mullet moderno' => 'modern subtle mullet with textured medium top, shorter sides and a modest longer back; no exaggerated length',
+        'Wolf cut masculino' => 'moderate layered wolf cut with natural texture and soft layers, preserving believable volume',
+        'French crop' => 'short French crop with textured top and a small natural forward fringe, tapered sides',
+        'Textured crop' => 'short textured crop with separated natural strands, low controlled volume and gently tapered sides',
+        'Crew cut' => 'classic crew cut, short tapered sides and a slightly longer top following the original head shape',
+        'Undercut' => 'moderate undercut with distinct but natural shorter sides and a longer top, without changing the face or forehead',
+        'Pompadour' => 'moderate classic pompadour with controlled swept-back volume, natural strands and no oversized silhouette',
+        'Quiff' => 'subtle quiff with a lightly lifted textured front and tapered sides, realistic low-to-medium volume',
+        'Topete texturizado' => 'textured top with a modest lifted front, separated strands and natural matte volume',
+        'Corte surfista' => 'medium relaxed surfer haircut with soft natural layers and gentle movement, not excessive length',
+        'Corte black power' => 'natural rounded afro shape with realistic tight coils and controlled volume following the original head proportions',
+        'Corte afro com degradê' => 'natural coiled afro top with a low clean fade on the sides, maintaining realistic curl density',
+        'Corte com twists' => 'short-to-medium natural twists with clearly separated strands and restrained volume',
+        'Corte com tranças' => 'neat natural braids close to the scalp with realistic spacing and a modest hairline, no face changes',
+        'Barba cheia curta' => 'short full beard with even natural density, clean but soft cheek line and neatly trimmed lower edge',
+        'Barba cheia média' => 'medium full beard with realistic graduated length, natural cheek transition and a controlled neckline',
+        'Barba cheia longa' => 'long full beard with believable layered length and natural density, without enlarging the jaw or changing the chin',
+        'Barba desenhada' => 'precisely shaped short beard with a clean natural cheek line and neckline, preserving the original jaw contour',
+        'Barba degradê' => 'beard fade from short sideburns into fuller chin and jaw, with a soft realistic transition',
+        'Barba lenhador' => 'full lumberjack beard with moderately longer chin and jaw hair, natural edges and controlled volume',
+        'Barba boxed' => 'short boxed beard with defined but realistic cheek and neckline edges, keeping the original face proportions',
+        'Barba balbo' => 'Balbo beard: separated moustache and shaped chin beard with clean restrained edges, no full cheek coverage',
+        'Barba ducktail' => 'medium beard fuller and gently tapered toward the chin in a subtle ducktail shape',
+        'Barba van dyke' => 'Van Dyke: separate pointed moustache and goatee with clean small contours, cheeks mostly natural',
+        'Barba royale' => 'Royale beard with a connected moustache and rounded goatee, cheeks lightly groomed and natural',
+        'Barba anchor' => 'small anchor beard with defined chin and moustache connection, leaving most cheeks natural',
+        'Barba por fazer / stubble' => 'very short realistic stubble with irregular individual hairs and minimal density, not a painted shadow',
+        'Barba cerrada' => 'dense short five-o-clock shadow with subtle natural variation, preserving cheeks and jaw shape',
+        'Cavanhaque' => 'compact goatee on the chin with a natural moustache, cheeks left clean and face proportions unchanged',
+        'Cavanhaque circular' => 'small circular beard connecting moustache and chin around the mouth, with restrained natural edges',
+        'Barba sem bigode' => 'short beard on chin and jaw with the moustache area clean and natural, no alteration to lips or mouth',
+        'Bigode chevron' => 'full chevron moustache with natural downward shape over the upper lip, moderate thickness',
+        'Bigode handlebar' => 'moderate handlebar moustache with gently curled ends, realistic strands and no oversized width',
+        'Bigode inglês' => 'slender English moustache with subtly lifted tapered ends, leaving cheeks and chin natural',
+        'Bigode lápis' => 'very thin precise pencil moustache following the upper-lip line, without touching the lips',
+        'Bigode walrus' => 'full natural walrus moustache with controlled length and realistic strands, not covering the whole mouth',
+        'Barba com pigmentação' => 'subtle natural-looking beard enhancement with restrained pigment variation, never a solid painted color',
+        'Sobrancelha natural limpa' => 'natural eyebrow cleanup, remove only stray hairs and keep original thickness, arch and spacing',
+        'Sobrancelha masculina marcada' => 'slightly more defined masculine eyebrow with natural thickness and a restrained clean lower edge',
+        'Sobrancelha com risquinho' => 'one narrow realistic eyebrow slit, preserving the original brow shape and avoiding the eyelid',
+        'Sobrancelha com dois riscos' => 'two narrow realistic eyebrow slits, preserving the original brow shape and avoiding the eyelid',
+        'Sobrancelha alinhada na navalha' => 'clean razor-aligned eyebrow edges with minimal trimming, keeping the original arch and density',
+        'Sobrancelha degradê suave' => 'soft eyebrow gradient from lighter inner corner to slightly defined outer section, natural hair texture',
+        'Sobrancelha arqueada discreta' => 'subtle modest eyebrow arch with only a small lift, preserving original thickness and eye distance',
+    ];
     $selectStyles = static function (string $name, string $label, array $styles): string {
         $html = '<label for="' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '">' . htmlspecialchars($label, ENT_QUOTES, 'UTF-8') . '</label><select id="' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '" name="' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '"><option value="">Não alterar</option>';
         foreach ($styles as $style) {
@@ -302,8 +370,13 @@ try {
             trim((string)($_POST['brow_style'] ?? '')),
         ], static fn(string $style): bool => $style !== ''));
         $selectedStyle = implode(' + ', $selectedStyles);
+        $selectedStyleDetails = implode(' Also apply this precise visual profile: ', array_map(
+            static fn(string $style): string => $styleProfiles[$style] ?? $style,
+            $selectedStyles
+        ));
+        $conservativeInstruction = 'Make a very subtle, conservative barbershop edit only inside the white mask. Keep the exact same person and preserve the original face geometry, head shape, forehead, hairline, eyes, eyebrows, nose, mouth, lips, teeth, ears, cheeks, jawline, skin texture, age, expression, pose, clothing, lighting and background. Do not reshape, slim, widen, smooth, beautify or regenerate the face. Keep the original hair volume and beard density unless a small natural trim is strictly necessary. Use realistic individual hair strands, natural shadows and the original camera perspective. Never redraw any black unmasked pixel and never extend the edit beyond the mask.';
         if ($selectedStyle !== '') {
-            $instruction = 'Apply all selected changes in the same original photo: ' . $selectedStyle . '. Replace the existing hair, beard, moustache or eyebrow style inside each corresponding white masked area. Produce a photorealistic result with natural hair and facial-hair texture, realistic strands, believable edges, matching light, shadows, skin tone and camera perspective. Every selected change must be visibly different from the original. Keep the same person and preserve every black unmasked pixel exactly. ' . $instruction;
+            $instruction = $conservativeInstruction . ' Apply only these selected changes in the same original photo: ' . $selectedStyle . '. Precise visual profiles: ' . $selectedStyleDetails . '. Make the difference modest and believable, not dramatic. ' . $instruction;
         }
         if ($apiToken === '' || !is_array($file) || (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             $message = '<p class="err">Bria não configurada ou foto inválida.</p>';
@@ -315,7 +388,7 @@ try {
             if (!is_string($binary) || !str_starts_with($mime, 'image/')) {
                 $message = '<p class="err">Envie uma imagem válida.</p>';
             } else {
-                $instruction = $instruction !== '' ? $instruction : 'Change only the hair and beard within the mask. Keep the exact same person, face, eyes, eyebrows, nose, mouth, ears, jawline, skin, age, expression, pose, clothing, lighting and background unchanged. Create a realistic barbershop hairstyle and beard treatment. Never redraw or regenerate any unmasked facial area.';
+                $instruction = $conservativeInstruction . ' ' . ($instruction !== '' ? $instruction : 'Make only a modest, natural refinement suitable for a barbershop preview.');
                 try {
                     [$prepared, $preparedMime] = nvidiaTestPrepareImage($binary, (string)$file['tmp_name']);
                     $source = @imagecreatefromstring($prepared);
