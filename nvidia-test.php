@@ -11,15 +11,59 @@ function nvidiaTestHtml(string $title, string $body): never
 {
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-store');
-    echo '<!doctype html><html lang="pt-BR"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '</title><style>body{font-family:system-ui,sans-serif;background:#111;color:#eee;max-width:760px;margin:32px auto;padding:0 18px}main{background:#1b1b1b;border:1px solid #665526;border-radius:16px;padding:24px}h1{color:#f5d36b}label{display:block;margin:16px 0 6px;font-weight:700}input,textarea,button{box-sizing:border-box;width:100%;padding:12px;border-radius:10px;border:1px solid #665526;background:#111;color:#eee;font:inherit}button{background:#f5d36b;color:#111;font-weight:800;cursor:pointer;margin-top:18px}button:disabled{opacity:.65;cursor:wait}img{max-width:100%;border-radius:12px;margin-top:18px}.ok{color:#8ee28e}.err{color:#ff9494}.info{color:#b9d8ff}.pending{color:#f5d36b;font-weight:700}small{color:#aaa}</style><main>' . $body . '</main><script>(function(){var form=document.getElementById("nvidia-test-form");if(!form)return;form.addEventListener("submit",function(){var b=form.querySelector("button[type=submit]");var s=document.getElementById("nvidia-submit-status");if(b){b.disabled=true;b.textContent="Enviando foto para a NVIDIA...";}if(s){s.textContent="A NVIDIA está processando a imagem. Não feche esta tela; o resultado ou o erro aparecerá aqui.";s.className="pending";}});})();</script></html>';
+    echo '<!doctype html><html lang="pt-BR"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '</title><style>body{font-family:system-ui,sans-serif;background:#111;color:#eee;max-width:760px;margin:32px auto;padding:0 18px}main{background:#1b1b1b;border:1px solid #665526;border-radius:16px;padding:24px}h1{color:#f5d36b}label{display:block;margin:16px 0 6px;font-weight:700}input,textarea,button{box-sizing:border-box;width:100%;padding:12px;border-radius:10px;border:1px solid #665526;background:#111;color:#eee;font:inherit}button{background:#f5d36b;color:#111;font-weight:800;cursor:pointer;margin-top:18px}button:disabled{opacity:.65;cursor:wait}img{max-width:100%;border-radius:12px;margin-top:18px}.ok{color:#8ee28e}.err{color:#ff9494}.info{color:#b9d8ff}.pending{color:#f5d36b;font-weight:700}small{color:#aaa}</style><main>' . $body . '</main><script>(function(){var form=document.getElementById("nvidia-test-form");if(!form)return;form.addEventListener("submit",function(){var b=form.querySelector("button[type=submit]");var s=document.getElementById("nvidia-submit-status");if(b){b.disabled=true;b.textContent="Enviando foto para a Bria...";}if(s){s.textContent="A Bria está processando a edição mascarada. Não feche esta tela; o resultado ou o erro aparecerá aqui.";s.className="pending";}});})();</script></html>';
     exit;
 }
 
 function nvidiaTestLoginForm(string $message = ''): never
 {
     $csrf = htmlspecialchars(webEnsureCsrf(), ENT_QUOTES, 'UTF-8');
-    $body = '<h1>Teste NVIDIA</h1><p class="info">Esta página foi aberta pelo APK e não recebeu o cookie do site. Entre com o mesmo usuário de administrador ou barbeiro para autorizar somente este teste.</p>' . $message . '<form method="post" id="nvidia-login-form"><input type="hidden" name="action" value="login"><input type="hidden" name="csrf" value="' . $csrf . '"><label for="identifier">E-mail ou telefone</label><input id="identifier" name="identifier" type="text" autocomplete="username" required><label for="password">Senha</label><input id="password" name="password" type="password" autocomplete="current-password" required><button type="submit">Entrar e abrir teste NVIDIA</button></form><small>A senha não é armazenada por esta página. O OpenAI principal não é alterado.</small>';
-    nvidiaTestHtml('Teste NVIDIA', $body);
+    $body = '<h1>Teste Bria</h1><p class="info">Esta página foi aberta pelo APK e não recebeu o cookie do site. Entre com o mesmo usuário de administrador ou barbeiro para autorizar somente este teste.</p>' . $message . '<form method="post" id="nvidia-login-form"><input type="hidden" name="action" value="login"><input type="hidden" name="csrf" value="' . $csrf . '"><label for="identifier">E-mail ou telefone</label><input id="identifier" name="identifier" type="text" autocomplete="username" required><label for="password">Senha</label><input id="password" name="password" type="password" autocomplete="current-password" required><button type="submit">Entrar e abrir teste Bria</button></form><small>A senha não é armazenada por esta página. O OpenAI principal não é alterado.</small>';
+    nvidiaTestHtml('Teste Bria', $body);
+}
+
+function briaTestMask(int $width, int $height): string
+{
+    if (!function_exists('imagecreatetruecolor') || !function_exists('imagepng')) {
+        throw new RuntimeException('A extensão GD é necessária para preparar a máscara de cabelo/barba.');
+    }
+    $mask = imagecreatetruecolor($width, $height);
+    $black = imagecolorallocate($mask, 0, 0, 0);
+    $white = imagecolorallocate($mask, 255, 255, 255);
+    imagefill($mask, 0, 0, $black);
+    // Máscara conservadora: topo/laterais para cabelo e faixa inferior central para barba.
+    imagefilledpolygon($mask, [
+        0, (int)($height * 0.02), $width, (int)($height * 0.02),
+        $width, (int)($height * 0.28), (int)($width * 0.82), (int)($height * 0.34),
+        (int)($width * 0.18), (int)($height * 0.34), 0, (int)($height * 0.28)
+    ], 5, $white);
+    imagefilledpolygon($mask, [
+        (int)($width * 0.24), (int)($height * 0.62), (int)($width * 0.76), (int)($height * 0.62),
+        (int)($width * 0.70), (int)($height * 0.83), (int)($width * 0.30), (int)($height * 0.83)
+    ], 4, $white);
+    ob_start();
+    imagepng($mask);
+    $png = ob_get_clean();
+    imagedestroy($mask);
+    if (!is_string($png) || $png === '') {
+        throw new RuntimeException('Não foi possível gerar a máscara.');
+    }
+    return $png;
+}
+
+function briaTestDownload(string $url): string
+{
+    if (!filter_var($url, FILTER_VALIDATE_URL)) {
+        return '';
+    }
+    $ch = curl_init($url);
+    if ($ch === false) {
+        return '';
+    }
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 120000, CURLOPT_NOSIGNAL => true]);
+    $data = curl_exec($ch);
+    curl_close($ch);
+    return is_string($data) ? $data : '';
 }
 
 function nvidiaTestAuthenticate(): array
@@ -105,21 +149,20 @@ try {
     $context = nvidiaTestAuthenticate();
     $role = (string)($context['user']['role'] ?? '');
     if (!in_array($role, ['admin', 'barber'], true)) {
-        nvidiaTestHtml('Teste Cloudflare', '<h1>Acesso negado</h1><p>Apenas administrador ou barbeiro pode acessar este teste.</p>');
+        nvidiaTestHtml('Teste Bria', '<h1>Acesso negado</h1><p>Apenas administrador ou barbeiro pode acessar este teste.</p>');
     }
 
     $message = '';
     $resultImage = '';
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && (string)($_POST['action'] ?? '') !== 'login') {
-        $configPath = __DIR__ . '/cloudflare.local.php';
-        $cloudflare = is_file($configPath) ? require $configPath : [];
-        $apiToken = trim((string)($cloudflare['api_token'] ?? ''));
-        $accountId = trim((string)($cloudflare['account_id'] ?? ''));
-        $model = trim((string)($cloudflare['model'] ?? '@cf/black-forest-labs/flux-2-klein-9b'));
+        $configPath = __DIR__ . '/bria.local.php';
+        $bria = is_file($configPath) ? require $configPath : [];
+        $apiToken = trim((string)($bria['api_token'] ?? ''));
+        $endpoint = trim((string)($bria['endpoint'] ?? 'https://engine.prod.bria-api.com/v2/image/edit'));
         $file = $_FILES['image'] ?? null;
-        $prompt = trim((string)($_POST['prompt'] ?? ''));
-        if ($apiToken === '' || $accountId === '' || !is_array($file) || (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-            $message = '<p class="err">Cloudflare não configurada ou foto inválida.</p>';
+        $instruction = trim((string)($_POST['prompt'] ?? ''));
+        if ($apiToken === '' || !is_array($file) || (int)($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $message = '<p class="err">Bria não configurada ou foto inválida.</p>';
         } elseif ((int)($file['size'] ?? 0) > 5242880) {
             $message = '<p class="err">A foto precisa ter no máximo 5 MB.</p>';
         } else {
@@ -128,43 +171,63 @@ try {
             if (!is_string($binary) || !str_starts_with($mime, 'image/')) {
                 $message = '<p class="err">Envie uma imagem válida.</p>';
             } else {
-                $prompt = $prompt !== '' ? $prompt : 'IMAGE EDITING ONLY. Keep the exact same person and exact same original face. Do not regenerate, redraw, beautify, retouch or modify the face in any way. Preserve identity, facial geometry, eyes, eyebrows, nose, mouth, ears, jawline, cheekbones, skin tone, age, expression, head angle, pose, lighting, clothing and background pixel-faithfully. Change only the hair or beard area requested, with a realistic barbershop style. The output must be unmistakably the same person as the input. If exact identity cannot be preserved, leave the face unchanged rather than inventing a new face.';
-                $imageFile = new CURLFile((string)$file['tmp_name'], $mime, 'client-photo.jpg');
-                $ch = curl_init('https://api.cloudflare.com/client/v4/accounts/' . rawurlencode($accountId) . '/ai/run/' . ltrim($model, '/'));
-                if ($ch === false) {
-                    $message = '<p class="err">Não foi possível preparar a chamada Cloudflare.</p>';
-                } else {
-                    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 120000, CURLOPT_LOW_SPEED_LIMIT => 1, CURLOPT_LOW_SPEED_TIME => 60, CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Accept: application/json', 'Authorization: Bearer ' . $apiToken, 'Expect:'], CURLOPT_POSTFIELDS => ['prompt' => $prompt, 'image' => $imageFile]]);
+                $instruction = $instruction !== '' ? $instruction : 'Change only the hair and beard within the mask. Keep the exact same person, face, eyes, eyebrows, nose, mouth, ears, jawline, skin, age, expression, pose, clothing, lighting and background unchanged. Create a realistic barbershop hairstyle and beard treatment. Never redraw or regenerate any unmasked facial area.';
+                try {
+                    [$prepared, $preparedMime] = nvidiaTestPrepareImage($binary);
+                    $source = @imagecreatefromstring($prepared);
+                    if ($source === false) {
+                        throw new RuntimeException('Não foi possível preparar a foto.');
+                    }
+                    $width = imagesx($source);
+                    $height = imagesy($source);
+                    imagedestroy($source);
+                    $maskBinary = briaTestMask($width, $height);
+                    $payload = [
+                        'images' => ['data:' . $preparedMime . ';base64,' . base64_encode($prepared)],
+                        'mask' => 'data:image/png;base64,' . base64_encode($maskBinary),
+                        'instruction' => $instruction,
+                        'sync' => true,
+                        'output_type' => 'jpeg',
+                        'prompt_content_moderation' => true,
+                        'visual_input_content_moderation' => true,
+                        'visual_output_content_moderation' => true,
+                    ];
+                    $ch = curl_init($endpoint);
+                    if ($ch === false) {
+                        throw new RuntimeException('Não foi possível preparar a chamada Bria.');
+                    }
+                    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 180000, CURLOPT_NOSIGNAL => true, CURLOPT_HTTPHEADER => ['Accept: application/json', 'Content-Type: application/json', 'api_token: ' . $apiToken], CURLOPT_POSTFIELDS => json_encode($payload, JSON_UNESCAPED_SLASHES)]);
                     $response = curl_exec($ch);
                     $curlError = curl_error($ch);
                     $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
                     curl_close($ch);
                     $decoded = is_string($response) ? json_decode($response, true) : null;
-                    $resultImage = is_array($decoded) ? (string)($decoded['result']['image'] ?? '') : '';
-                    if ($resultImage !== '') {
-                        $message = '<p class="ok">Cloudflare Workers AI respondeu com uma imagem. O fluxo OpenAI não foi alterado.</p>';
+                    $imageUrl = is_array($decoded) ? (string)($decoded['result']['image_url'] ?? '') : '';
+                    $resultBinary = $imageUrl !== '' ? briaTestDownload($imageUrl) : '';
+                    if ($resultBinary !== '') {
+                        $resultImage = base64_encode($resultBinary);
+                        $message = '<p class="ok">Bria respondeu com uma edição mascarada. O rosto fora da máscara foi preservado pelo endpoint.</p>';
                     } else {
                         $detail = '';
                         if (is_array($decoded)) {
                             $errorData = $decoded['error'] ?? null;
                             if (is_array($errorData)) {
-                                $detail = (string)($errorData['message'] ?? $errorData['code'] ?? '');
-                            }
-                            if ($detail === '' && isset($decoded['detail'])) {
-                                $detail = is_string($decoded['detail']) ? $decoded['detail'] : (string)json_encode($decoded['detail'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                                $detail = (string)($errorData['message'] ?? $errorData['details'] ?? $errorData['code'] ?? '');
                             }
                         }
                         $detail = htmlspecialchars(substr(str_replace(["\r", "\n"], ' ', $detail), 0, 300), ENT_QUOTES, 'UTF-8');
                         $transport = $curlError !== '' ? ': conexão: ' . htmlspecialchars(substr(str_replace(["\r", "\n"], ' ', $curlError), 0, 220), ENT_QUOTES, 'UTF-8') : '';
-                        $message = '<p class="err">Cloudflare não gerou imagem. HTTP ' . $httpCode . ($detail !== '' ? ': ' . $detail : '') . $transport . '</p>';
+                        $message = '<p class="err">Bria não gerou a edição. HTTP ' . $httpCode . ($detail !== '' ? ': ' . $detail : '') . $transport . '</p>';
                     }
+                } catch (Throwable $error) {
+                    $message = '<p class="err">Erro no teste Bria: ' . htmlspecialchars(substr($error->getMessage(), 0, 300), ENT_QUOTES, 'UTF-8') . '</p>';
                 }
             }
         }
     }
 
-    $body = '<h1>Teste isolado Cloudflare</h1><p>Usuário: ' . htmlspecialchars((string)($context['user']['email'] ?? ''), ENT_QUOTES, 'UTF-8') . '</p><small>Modelo: @cf/black-forest-labs/flux-2-klein-9b. Esta página não altera o Visagismo OpenAI nem o APK.</small>' . $message . '<form method="post" id="nvidia-test-form" enctype="multipart/form-data"><input type="hidden" name="action" value="generate"><label for="image">Foto JPG autorizada</label><input id="image" name="image" type="file" accept="image/jpeg,image/png" required><label for="prompt">Estilo/prompt</label><textarea id="prompt" name="prompt" rows="6">IMAGE EDITING ONLY. Keep the exact same person and exact same original face. Do not regenerate, redraw, beautify, retouch or modify the face in any way. Preserve identity, facial geometry, eyes, eyebrows, nose, mouth, ears, jawline, cheekbones, skin tone, age, expression, head angle, pose, lighting, clothing and background pixel-faithfully. Change only the hair or beard area requested, with a realistic barbershop style. The output must be unmistakably the same person as the input. If exact identity cannot be preserved, leave the face unchanged rather than inventing a new face.</textarea><button type="submit">Testar Cloudflare</button><p id="nvidia-submit-status" aria-live="polite"></p></form>' . ($resultImage !== '' ? '<h2>Resultado Cloudflare</h2><img src="data:image/jpeg;base64,' . htmlspecialchars($resultImage, ENT_QUOTES, 'UTF-8') . '" alt="Resultado do teste Cloudflare">' : '');
-    nvidiaTestHtml('Teste Cloudflare', $body);
+    $body = '<h1>Teste isolado Bria</h1><p>Usuário: ' . htmlspecialchars((string)($context['user']['email'] ?? ''), ENT_QUOTES, 'UTF-8') . '</p><small>Bria Image Edit com máscara conservadora de cabelo/barba. Esta página não altera o Visagismo OpenAI nem o APK.</small>' . $message . '<form method="post" id="nvidia-test-form" enctype="multipart/form-data"><input type="hidden" name="action" value="generate"><label for="image">Foto JPG autorizada</label><input id="image" name="image" type="file" accept="image/jpeg,image/png" required><label for="prompt">Estilo/prompt</label><textarea id="prompt" name="prompt" rows="6">IMAGE EDITING ONLY. Keep the exact same person and exact same original face. Do not regenerate, redraw, beautify, retouch or modify the face in any way. Preserve identity, facial geometry, eyes, eyebrows, nose, mouth, ears, jawline, cheekbones, skin tone, age, expression, head angle, pose, lighting, clothing and background pixel-faithfully. Change only the hair or beard area requested, with a realistic barbershop style. The output must be unmistakably the same person as the input. If exact identity cannot be preserved, leave the face unchanged rather than inventing a new face.</textarea><button type="submit">Testar Bria</button><p id="nvidia-submit-status" aria-live="polite"></p></form>' . ($resultImage !== '' ? '<h2>Resultado Bria</h2><img src="data:image/jpeg;base64,' . htmlspecialchars($resultImage, ENT_QUOTES, 'UTF-8') . '" alt="Resultado do teste Bria">' : '');
+    nvidiaTestHtml('Teste Bria', $body);
 } catch (Throwable $error) {
-    nvidiaTestHtml('Teste Cloudflare', '<h1>Teste Cloudflare</h1><p class="err">Não foi possível abrir o teste. Tente entrar novamente.</p>');
+    nvidiaTestHtml('Teste Bria', '<h1>Teste Bria</h1><p class="err">Não foi possível abrir o teste. Tente entrar novamente.</p>');
 }

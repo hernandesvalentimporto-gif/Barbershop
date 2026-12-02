@@ -27,6 +27,7 @@ jobs:
           BARBERSHOP_OPENAI_API_KEY: ${{ secrets.BARBERSHOP_OPENAI_API_KEY }}
           BARBERSHOP_NVIDIA_API_KEY: ${{ secrets.BARBERSHOP_NVIDIA_API_KEY }}
           BARBERSHOP_CLOUDFLARE_API_TOKEN: ${{ secrets.BARBERSHOP_CLOUDFLARE_API_TOKEN }}
+          BARBERSHOP_BRIA_API_TOKEN: ${{ secrets.BARBERSHOP_BRIA_API_TOKEN }}
           BARBER_SMTP_PASSWORD: ${{ secrets.BARBER_SMTP_PASSWORD }}
         run: |
           if [ -z "$BARBERSHOP_TAVILY_API_KEY" ] || [ -z "$BARBERSHOP_OPENROUTER_API_KEY" ]; then
@@ -61,6 +62,11 @@ jobs:
             cloudflare_b64="$(printf %s "$BARBERSHOP_CLOUDFLARE_API_TOKEN" | base64 -w0)"
             printf "%s\n" "<?php" "return [" "  'api_token' => base64_decode('$cloudflare_b64')," "  'account_id' => 'e8120e647c70398497426638c7f065aa'," "  'model' => '@cf/black-forest-labs/flux-2-klein-9b'," "];" > cloudflare.local.php
             chmod 600 cloudflare.local.php
+          fi
+          if [ -n "$BARBERSHOP_BRIA_API_TOKEN" ]; then
+            bria_b64="$(printf %s "$BARBERSHOP_BRIA_API_TOKEN" | base64 -w0)"
+            printf "%s\n" "<?php" "return [" "  'api_token' => base64_decode('$bria_b64')," "  'endpoint' => 'https://engine.prod.bria-api.com/v2/image/edit'," "];" > bria.local.php
+            chmod 600 bria.local.php
           fi
 
       - name: Publicar na pasta barbershop
