@@ -95,17 +95,37 @@ function briaTestPreserveUnmasked(string $originalBinary, string $generatedBinar
         }
         return $generatedBinary;
     }
-    $width = min(imagesx($original), imagesx($generated), imagesx($mask));
-    $height = min(imagesy($original), imagesy($generated), imagesy($mask));
+    $width = min(imagesx($original), imagesx($mask));
+    $height = min(imagesy($original), imagesy($mask));
     // Começa pela foto original e aplica somente os pixels brancos da máscara gerada.
     $composite = imagecreatetruecolor($width, $height);
     imagecopyresampled($composite, $original, 0, 0, 0, 0, $width, $height, imagesx($original), imagesy($original));
+    // A API pode devolver outra proporção (por exemplo, retrato para uma foto 4:3).
+    // Primeiro alinhamos o resultado ao enquadramento original; sem isso, os pixels
+    // da barba/cabelo podem cair sobre olhos, nariz e boca de outra posição.
+    $generatedAligned = imagecreatetruecolor($width, $height);
+    $generatedWidth = imagesx($generated);
+    $generatedHeight = imagesy($generated);
+    $targetRatio = $width / max(1, $height);
+    $generatedRatio = $generatedWidth / max(1, $generatedHeight);
+    if ($generatedRatio > $targetRatio) {
+        $cropWidth = max(1, (int)round($generatedHeight * $targetRatio));
+        $cropHeight = $generatedHeight;
+        $cropX = max(0, (int)floor(($generatedWidth - $cropWidth) / 2));
+        $cropY = 0;
+    } else {
+        $cropWidth = $generatedWidth;
+        $cropHeight = max(1, (int)round($generatedWidth / $targetRatio));
+        $cropX = 0;
+        $cropY = max(0, (int)floor(($generatedHeight - $cropHeight) / 2));
+    }
+    imagecopyresampled($generatedAligned, $generated, 0, 0, $cropX, $cropY, $width, $height, $cropWidth, $cropHeight);
     for ($y = 0; $y < $height; $y++) {
         for ($x = 0; $x < $width; $x++) {
             $maskColor = imagecolorat($mask, $x, $y);
             $red = ($maskColor >> 16) & 0xFF;
             if ($red >= 128) {
-                imagesetpixel($composite, $x, $y, imagecolorat($generated, $x, $y));
+                imagesetpixel($composite, $x, $y, imagecolorat($generatedAligned, $x, $y));
             }
         }
     }
@@ -114,6 +134,7 @@ function briaTestPreserveUnmasked(string $originalBinary, string $generatedBinar
     $result = ob_get_clean();
     imagedestroy($original);
     imagedestroy($generated);
+    imagedestroy($generatedAligned);
     imagedestroy($mask);
     imagedestroy($composite);
     return is_string($result) && $result !== '' ? $result : $generatedBinary;
@@ -380,7 +401,7 @@ try {
             static fn(string $style): string => $styleProfiles[$style] ?? $style,
             $selectedStyles
         ));
-        $conservativeInstruction = 'Make a subtle, conservative barbershop edit only inside the white mask. Keep the exact same person and preserve the original face geometry, head shape, forehead, eyes, nose, mouth, lips, teeth, ears, cheeks, jawline, skin texture, age, expression, pose, clothing, lighting and background. If hair, beard or eyebrows are selected, change only that selected feature inside its masked area; do not treat the selected feature as immutable. Preserve the hairline, original hair volume and beard density outside the selected mask. Do not reshape, slim, widen, smooth, beautify or regenerate any skin or facial structure. Use realistic individual hair strands, natural facial-hair strands, natural eyebrow hairs, shadows and the original camera perspective. Never redraw any black unmasked pixel and never extend the edit beyond the mask.';
+        $conservativeInstruction = 'Make a subtle, conservative barbershop edit only inside the white mask. Keep the exact same person, camera framing, aspect ratio, image dimensions, head position, face scale, pose and background; do not crop, zoom, rotate, stretch or recompose the photo. Preserve the original face geometry, head shape, forehead, eyes, nose, mouth, lips, teeth, ears, cheeks, jawline, skin texture, age, expression and clothing. If hair, beard or eyebrows are selected, change only that selected feature inside its masked area; do not treat the selected feature as immutable. Preserve the hairline, original hair volume and beard density outside the selected mask. Do not reshape, slim, widen, smooth, beautify or regenerate any skin or facial structure. Use realistic individual hair strands, natural facial-hair strands, natural eyebrow hairs, shadows and the original camera perspective. Never redraw any black unmasked pixel and never extend the edit beyond the mask.';
         if ($selectedStyle !== '') {
             $instruction = $conservativeInstruction . ' Apply only these selected changes in the same original photo: ' . $selectedStyle . '. Precise visual profiles: ' . $selectedStyleDetails . '. Make the difference modest and believable, not dramatic. ' . $instruction;
         }
