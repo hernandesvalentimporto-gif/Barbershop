@@ -183,7 +183,7 @@ function nvidiaTestAuthenticate(): array
     exit;
 }
 
-function nvidiaTestPrepareImage(string $binary): array
+function nvidiaTestPrepareImage(string $binary, ?string $sourcePath = null): array
 {
     if (!function_exists('imagecreatefromstring') || !function_exists('imagejpeg')) {
         return [$binary, 'image/jpeg'];
@@ -191,6 +191,52 @@ function nvidiaTestPrepareImage(string $binary): array
     $source = @imagecreatefromstring($binary);
     if ($source === false) {
         return [$binary, 'image/jpeg'];
+    }
+    // Fotos de celulares costumam guardar a rotação no EXIF, e não nos pixels.
+    // Convertemos essa orientação para pixels reais antes de enviar à API.
+    $orientation = 1;
+    if ($sourcePath !== null && function_exists('exif_read_data')) {
+        $exif = @exif_read_data($sourcePath, 'IFD0', true);
+        $orientation = (int)($exif['IFD0']['Orientation'] ?? 1);
+    }
+    if (function_exists('imageflip')) {
+        if ($orientation === 2) {
+            imageflip($source, IMG_FLIP_HORIZONTAL);
+        } elseif ($orientation === 3) {
+            $rotated = imagerotate($source, 180, 0);
+            if ($rotated !== false) {
+                imagedestroy($source);
+                $source = $rotated;
+            }
+        } elseif ($orientation === 4) {
+            imageflip($source, IMG_FLIP_VERTICAL);
+        } elseif ($orientation === 5) {
+            $rotated = imagerotate($source, -90, 0);
+            if ($rotated !== false) {
+                imagedestroy($source);
+                $source = $rotated;
+                imageflip($source, IMG_FLIP_HORIZONTAL);
+            }
+        } elseif ($orientation === 6) {
+            $rotated = imagerotate($source, -90, 0);
+            if ($rotated !== false) {
+                imagedestroy($source);
+                $source = $rotated;
+            }
+        } elseif ($orientation === 7) {
+            $rotated = imagerotate($source, 90, 0);
+            if ($rotated !== false) {
+                imagedestroy($source);
+                $source = $rotated;
+                imageflip($source, IMG_FLIP_HORIZONTAL);
+            }
+        } elseif ($orientation === 8) {
+            $rotated = imagerotate($source, 90, 0);
+            if ($rotated !== false) {
+                imagedestroy($source);
+                $source = $rotated;
+            }
+        }
     }
     $width = imagesx($source);
     $height = imagesy($source);
@@ -271,7 +317,7 @@ try {
             } else {
                 $instruction = $instruction !== '' ? $instruction : 'Change only the hair and beard within the mask. Keep the exact same person, face, eyes, eyebrows, nose, mouth, ears, jawline, skin, age, expression, pose, clothing, lighting and background unchanged. Create a realistic barbershop hairstyle and beard treatment. Never redraw or regenerate any unmasked facial area.';
                 try {
-                    [$prepared, $preparedMime] = nvidiaTestPrepareImage($binary);
+                    [$prepared, $preparedMime] = nvidiaTestPrepareImage($binary, (string)$file['tmp_name']);
                     $source = @imagecreatefromstring($prepared);
                     if ($source === false) {
                         throw new RuntimeException('Não foi possível preparar a foto.');
