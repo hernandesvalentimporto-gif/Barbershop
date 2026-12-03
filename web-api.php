@@ -792,18 +792,17 @@ function webHandleMailTest(): never
 function webVisagismoOpenAiEdit(string $apiKey, string $model, string $temporaryPath, string $prompt, ?string $referencePath = null): array
 {
     $imageFile = new CURLFile($temporaryPath, 'image/jpeg', 'client-photo.jpg');
-    $inputImages = [$imageFile];
-    if ($referencePath !== null && is_file($referencePath)) {
-        $inputImages[] = new CURLFile($referencePath, 'image/jpeg', 'haircut-reference.jpg');
-    }
     $postFields = [
         'model' => $model,
         'prompt' => $prompt,
-        'image' => $inputImages,
+        'image[0]' => $imageFile,
         'size' => '1024x1024',
         'quality' => 'medium',
         'output_format' => 'jpeg',
     ];
+    if ($referencePath !== null && is_file($referencePath)) {
+        $postFields['image[1]'] = new CURLFile($referencePath, 'image/jpeg', 'haircut-reference.jpg');
+    }
     $ch = curl_init('https://api.openai.com/v1/images/edits');
     if ($ch === false) {
         return ['http_code' => 0, 'generated' => '', 'curl_error' => 'curl_init'];
@@ -1077,7 +1076,11 @@ function webHandleVisagismoGenerate(): never
     $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Apply all requested changes together in ONE final image: ' . $styleLabel . '. Change only the hairstyle, beard or eyebrows requested. Do not beautify, age, gender-swap, reshape the face, add people, text, logos or accessories. Face shape context: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Make the result photorealistic and suitable for showing the client before a haircut.';
     if ($referenceBinary !== null) $prompt .= ' The second image is only a visual haircut reference. Use it to understand the requested hair shape, length, texture and finish. Do not copy its person, face, skin, pose, clothing or background; the first image remains the client identity and composition.';
     if ($apiKey !== '') {
-        $edit = webVisagismoOpenAiEdit($apiKey, $model, $temporaryPath, $prompt, $referencePath);
+        try {
+            $edit = webVisagismoOpenAiEdit($apiKey, $model, $temporaryPath, $prompt, $referencePath);
+        } catch (Throwable $error) {
+            $edit = ['http_code' => 0, 'generated' => '', 'curl_error' => $error->getMessage(), 'provider_error' => ''];
+        }
         $openaiHttpCode = (int)$edit['http_code'];
         $providerError = (string)($edit['provider_error'] ?? '');
         $providerCurlError = (string)($edit['curl_error'] ?? '');
