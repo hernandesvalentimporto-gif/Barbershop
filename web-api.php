@@ -1008,7 +1008,7 @@ function webHandleVisagismoGenerate(): never
             webError('visagismo_invalid_reference_image', 422);
         }
     }
-    if (!webRateLimitAllowed('visagismo-v2', [(string)$context['user']['id'], webClientIdentifier()], 8, 600)) {
+    if (!webRateLimitAllowed('visagismo-v2', [(string)$context['user']['id'], webClientIdentifier()], 30, 600)) {
         webError('visagismo_rate_limited', 429);
     }
     $config = webConfig();
