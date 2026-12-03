@@ -94,6 +94,7 @@
         visagismo_timeout: 'A OpenAI demorou mais que o limite permitido. Tente novamente em instantes.',
         visagismo_providers_not_configured: 'Nenhum provedor de visagismo está configurado no servidor.',
         visagismo_fallback_failed: 'A OpenAI e a Bria não conseguiram gerar a simulação agora. Tente novamente em instantes.',
+        visagismo_invalid_reference_image: 'A imagem de referência não pôde ser lida. Use uma foto JPG ou PNG nítida.',
         request_too_large: 'A foto ficou muito grande. Tente outra imagem.'
     };
     const serviceReferences = [
@@ -1425,9 +1426,12 @@
         preview.append(previewImage, el('p', { text: 'A foto original fica somente nesta tela até você sair.' }));
         const cameraInput = input('file', 'visagismo-camera', '', { accept: 'image/*', capture: 'environment' });
         const galleryInput = input('file', 'visagismo-gallery', '', { accept: 'image/*' });
+        const referenceInput = input('file', 'visagismo-reference', '', { accept: 'image/*' });
         let selectedFile = null;
         let selectedDataUrl = '';
+        let referenceDataUrl = '';
         const fileStatus = el('div', { className: 'field-hint', text: 'Nenhuma foto selecionada.' });
+        const referenceStatus = el('div', { className: 'field-hint', text: 'Opcional: envie uma foto do corte desejado.' });
         const consent = el('input', { type: 'checkbox', id: 'visagismo-consent' });
         const faceShape = selectInput('visagismo-face', {});
         addSelectOptions(faceShape, [{ id: 'oval', name: 'Oval' }, { id: 'round', name: 'Redondo' }, { id: 'square', name: 'Quadrado' }, { id: 'long', name: 'Alongado' }, { id: 'heart', name: 'Coração' }, { id: 'unknown', name: 'Não sei — deixar a IA sugerir' }], 'Formato do rosto (opcional)');
@@ -1468,8 +1472,8 @@
             const controller = new AbortController();
             const timeout = window.setTimeout(() => controller.abort(), 240000);
             try {
-                message.textContent = 'Gerando uma única simulação com cabelo, barba e sobrancelha selecionados...';
-                const response = await api('visagismo_generate', { method: 'POST', signal: controller.signal, body: { image: selectedDataUrl, consent: true, face_shape: faceShape.value || 'unknown', texture: texture.value || 'unknown', length: length.value || 'unknown', styles: selected } });
+                message.textContent = referenceDataUrl ? 'Analisando o corte de referência e gerando uma única simulação...' : 'Gerando uma única simulação com cabelo, barba e sobrancelha selecionados...';
+                const response = await api('visagismo_generate', { method: 'POST', signal: controller.signal, body: { image: selectedDataUrl, reference_image: referenceDataUrl || null, consent: true, face_shape: faceShape.value || 'unknown', texture: texture.value || 'unknown', length: length.value || 'unknown', styles: selected } });
                 clear(result);
                 result.hidden = false;
                 const generatedImages = Array.isArray(response.images) && response.images.length
@@ -1543,7 +1547,19 @@
         };
         cameraInput.addEventListener('change', handlePhoto);
         galleryInput.addEventListener('change', handlePhoto);
-        const panel = el('section', { className: 'card form-card visagismo-card' }, [el('h3', { text: 'Foto e preferências' }), el('p', { text: 'Use a câmera do celular ou escolha uma foto. Evite documentos e outras pessoas no enquadramento.' }), el('div', { className: 'visagismo-upload' }, [el('div', { className: 'visagismo-photo-actions' }, [field('Tirar foto com a câmera', cameraInput), field('Escolher foto da galeria', galleryInput), fileStatus]), preview]), el('div', { className: 'checkbox-field visagismo-consent' }, [consent, el('label', { htmlFor: 'visagismo-consent', text: 'O cliente autorizou o uso da imagem para esta simulação.' })]), el('div', { className: 'form-grid three' }, [field('Formato do rosto', faceShape), field('Textura do cabelo', texture), field('Comprimento atual', length), field('Escolha os estilos (pode marcar vários)', style)]), el('div', { className: 'form-actions' }, [analyze, message])]);
+        referenceInput.addEventListener('change', async (event) => {
+            const file = event.currentTarget.files && event.currentTarget.files[0];
+            if (!file) return;
+            referenceStatus.textContent = 'Preparando referência...';
+            try {
+                referenceDataUrl = await preparePhoto(file);
+                referenceStatus.textContent = `Referência pronta: ${file.name || 'imagem do corte'}`;
+            } catch (_) {
+                referenceDataUrl = '';
+                referenceStatus.textContent = 'Não foi possível ler essa referência. Use uma imagem JPG ou PNG.';
+            } finally { event.currentTarget.value = ''; }
+        });
+        const panel = el('section', { className: 'card form-card visagismo-card' }, [el('h3', { text: 'Foto e preferências' }), el('p', { text: 'Use a câmera do celular ou escolha uma foto. Evite documentos e outras pessoas no enquadramento.' }), el('div', { className: 'visagismo-upload' }, [el('div', { className: 'visagismo-photo-actions' }, [field('Tirar foto com a câmera', cameraInput), field('Escolher foto da galeria', galleryInput), fileStatus, field('Imagem de referência do corte (opcional)', referenceInput), referenceStatus]), preview]), el('div', { className: 'checkbox-field visagismo-consent' }, [consent, el('label', { htmlFor: 'visagismo-consent', text: 'O cliente autorizou o uso da imagem para esta simulação.' })]), el('div', { className: 'form-grid three' }, [field('Formato do rosto', faceShape), field('Textura do cabelo', texture), field('Comprimento atual', length), field('Escolha os estilos (pode marcar vários)', style)]), el('div', { className: 'form-actions' }, [analyze, message])]);
         content.append(panel, result);
     }
 

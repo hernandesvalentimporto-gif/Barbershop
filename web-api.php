@@ -789,13 +789,17 @@ function webHandleMailTest(): never
 }
 
 /** @return array{http_code:int, generated:string, curl_error:string, provider_error:string} */
-function webVisagismoOpenAiEdit(string $apiKey, string $model, string $temporaryPath, string $prompt): array
+function webVisagismoOpenAiEdit(string $apiKey, string $model, string $temporaryPath, string $prompt, ?string $referencePath = null): array
 {
     $imageFile = new CURLFile($temporaryPath, 'image/jpeg', 'client-photo.jpg');
+    $inputImages = [$imageFile];
+    if ($referencePath !== null && is_file($referencePath)) {
+        $inputImages[] = new CURLFile($referencePath, 'image/jpeg', 'haircut-reference.jpg');
+    }
     $postFields = [
         'model' => $model,
         'prompt' => $prompt,
-        'image' => $imageFile,
+        'image' => $inputImages,
         'size' => '1024x1024',
         'quality' => 'medium',
         'output_format' => 'jpeg',
@@ -931,7 +935,7 @@ function webVisagismoBriaDownload(string $url): string
 }
 
 /** @return array{http_code:int, generated:string, curl_error:string, provider_error:string} */
-function webVisagismoBriaEdit(string $apiToken, string $endpoint, string $binary, string $style, string $face, string $texture, string $length): array
+function webVisagismoBriaEdit(string $apiToken, string $endpoint, string $binary, string $style, string $face, string $texture, string $length, ?string $referenceBinary = null): array
 {
     try {
         $source = @imagecreatefromstring($binary);
@@ -939,10 +943,14 @@ function webVisagismoBriaEdit(string $apiToken, string $endpoint, string $binary
         $maskBinary = webVisagismoBriaMask(imagesx($source), imagesy($source), $style);
         imagedestroy($source);
         $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing, background, original framing and aspect ratio exactly. Change only the requested barbershop feature inside the white mask: ' . $style . '. Face shape: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Make a photorealistic, modest and believable edit. Never change black unmasked pixels, eyes, nose, mouth or facial structure.';
+        if ($referenceBinary !== null) $prompt .= ' A second image was provided as a haircut reference. Use it only to understand the requested hairstyle, length, texture and finishing; do not copy its person, face, skin, pose, clothing or background.';
         if (str_contains(strtolower($style), 'sobrancelha')) $prompt .= ' The eyebrow change must be clearly visible: apply the requested shape, definition, arch or cleanup without leaving it identical to the input.';
         if (preg_match('/barba|bigode|cavanhaque|por fazer|stubble|pigmentação/i', $style)) $prompt .= ' The beard or moustache change must be clearly visible while preserving lips and facial structure.';
         $payload = [
-            'images' => ['data:image/jpeg;base64,' . base64_encode($binary)],
+            'images' => array_values(array_filter([
+                'data:image/jpeg;base64,' . base64_encode($binary),
+                $referenceBinary !== null ? 'data:image/jpeg;base64,' . base64_encode($referenceBinary) : null,
+            ])),
             'mask' => 'data:image/png;base64,' . base64_encode($maskBinary),
             'instruction' => $prompt,
             'sync' => true,
@@ -990,6 +998,17 @@ function webHandleVisagismoGenerate(): never
     if (!is_string($binary) || strlen($binary) < 1000 || strlen($binary) > 5242880 || substr($binary, 0, 3) !== "\xFF\xD8\xFF") {
         webError('visagismo_invalid_image', 422);
     }
+    $referenceImage = is_string($data['reference_image'] ?? null) ? trim($data['reference_image']) : '';
+    $referenceBinary = null;
+    if ($referenceImage !== '') {
+        if (preg_match('#^data:image/jpeg;base64,([A-Za-z0-9+/=]+)$#', $referenceImage, $referenceMatches) !== 1) {
+            webError('visagismo_invalid_reference_image', 422);
+        }
+        $referenceBinary = base64_decode($referenceMatches[1], true);
+        if (!is_string($referenceBinary) || strlen($referenceBinary) < 500 || strlen($referenceBinary) > 5242880 || substr($referenceBinary, 0, 3) !== "\xFF\xD8\xFF") {
+            webError('visagismo_invalid_reference_image', 422);
+        }
+    }
     if (!webRateLimitAllowed('visagismo-v2', [(string)$context['user']['id'], webClientIdentifier()], 8, 600)) {
         webError('visagismo_rate_limited', 429);
     }
@@ -1032,7 +1051,19 @@ function webHandleVisagismoGenerate(): never
         if (is_string($temporaryPath)) @unlink($temporaryPath);
         webError('visagismo_provider_error', 502);
     }
-    register_shutdown_function(static function () use ($temporaryPath): void { @unlink($temporaryPath); });
+    $referencePath = null;
+    if ($referenceBinary !== null) {
+        $referencePath = tempnam(sys_get_temp_dir(), 'barbershop-visagismo-reference-');
+        if ($referencePath === false || file_put_contents($referencePath, $referenceBinary) !== strlen($referenceBinary)) {
+            if (is_string($referencePath)) @unlink($referencePath);
+            @unlink($temporaryPath);
+            webError('visagismo_invalid_reference_image', 422);
+        }
+    }
+    register_shutdown_function(static function () use ($temporaryPath, $referencePath): void {
+        @unlink($temporaryPath);
+        if (is_string($referencePath)) @unlink($referencePath);
+    });
     if (!function_exists('curl_init') || !class_exists('CURLFile')) {
         webError('visagismo_curl_unavailable', 503);
     }
@@ -1044,8 +1075,9 @@ function webHandleVisagismoGenerate(): never
     $providerFailures = [];
     $styleLabel = implode(' + ', $styleLabels);
     $prompt = 'Edit this exact reference photo of a real adult client. Preserve identity, facial features, skin tone, face shape, pose, camera angle, lighting, clothing and background exactly. Apply all requested changes together in ONE final image: ' . $styleLabel . '. Change only the hairstyle, beard or eyebrows requested. Do not beautify, age, gender-swap, reshape the face, add people, text, logos or accessories. Face shape context: ' . $face . '. Hair texture: ' . $texture . '. Current length: ' . $length . '. Make the result photorealistic and suitable for showing the client before a haircut.';
+    if ($referenceBinary !== null) $prompt .= ' The second image is only a visual haircut reference. Use it to understand the requested hair shape, length, texture and finish. Do not copy its person, face, skin, pose, clothing or background; the first image remains the client identity and composition.';
     if ($apiKey !== '') {
-        $edit = webVisagismoOpenAiEdit($apiKey, $model, $temporaryPath, $prompt);
+        $edit = webVisagismoOpenAiEdit($apiKey, $model, $temporaryPath, $prompt, $referencePath);
         $openaiHttpCode = (int)$edit['http_code'];
         $providerError = (string)($edit['provider_error'] ?? '');
         $providerCurlError = (string)($edit['curl_error'] ?? '');
@@ -1056,7 +1088,7 @@ function webHandleVisagismoGenerate(): never
         }
     }
     if (!$images && $briaToken !== '') {
-        $briaEdit = webVisagismoBriaEdit($briaToken, $briaEndpoint, $binary, $styleLabel, $face, $texture, $length);
+        $briaEdit = webVisagismoBriaEdit($briaToken, $briaEndpoint, $binary, $styleLabel, $face, $texture, $length, $referenceBinary);
         if ($briaEdit['http_code'] >= 200 && $briaEdit['http_code'] < 300 && $briaEdit['generated'] !== '' && $briaEdit['curl_error'] === '') {
             $images[] = ['style' => $styles, 'style_label' => $styleLabel, 'image_base64' => base64_encode($briaEdit['generated']), 'mime_type' => 'image/jpeg', 'provider' => 'bria'];
         } else {
